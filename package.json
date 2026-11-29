@@ -9,6 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "gifenc": "^1.0.3",
+    "mediabunny": "^1.66.5",
     "tweakpane": "^4.0.5"
   },
   "devDependencies": {

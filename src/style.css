@@ -1,8 +1,28 @@
-html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-#screen { display: block; width: 100vw; height: 100vh; }
+html, body { margin: 0; height: 100%; background: #1c1c1e; overflow: hidden; }
+
+/* The artwork sits centred in the window; the grey around it is the "pasteboard". */
+#stage {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+#screen { display: block; background: #000; box-shadow: 0 0 0 1px #333; }
+
+/* Print trim line (where the paper gets cut when there is bleed). */
+#trim {
+  position: absolute; pointer-events: none;
+  outline: 1px dashed #fff; mix-blend-mode: difference;
+}
+#trim[hidden] { display: none; }
 #fps {
   position: fixed; top: 8px; left: 8px; padding: 2px 6px;
   font: 12px/1.4 ui-monospace, Menlo, monospace; color: #0f0;
   background: rgba(0, 0, 0, 0.6); border-radius: 3px; pointer-events: none;
 }
 #fps.hidden { display: none; }
+
+/* Control panel: scroll when it's taller than the window. */
+.tp-dfwv {
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

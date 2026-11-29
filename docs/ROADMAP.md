@@ -6,10 +6,12 @@
 - [x] Central state object + Tweakpane panel bound to it
 
 ## Phase 1 — Core video engine
-- [ ] Render-pass chain (framebuffers) so modules can be stacked
-- [ ] Oscillator A
-- [ ] Oscillator B + sync/mix between A and B
-- [ ] Shape A / B
+- [x] Render-pass chain (framebuffers) so modules can be stacked
+- [x] Oscillator A
+- [x] Real mode (analog artefacts: lines, smear, ringing, chroma, jitter, sync, noise)
+- [x] Glitch (block bands jumping sideways, separate from Real mode)
+- [x] Oscillator B + sync/mix between A and B
+- [x] Shape A / B
 - [ ] Stairs
 - [ ] Ribbons
 - [ ] Color mix
@@ -31,9 +33,12 @@
 - [ ] Text as a modulation source
 
 ## Phase 4 — Export
-- [ ] Hi-res still export (custom size)
+- [x] Artwork formats (digital + print presets, orientation, DPI/PPI, bleed) — Format section at top of panel
+- [x] Hi-res still export (PNG/JPEG with DPI, print PDF with trim box) — Export section under Format
 - [ ] Real-time video recording
-- [ ] Offline high-quality render → MP4, loop option
+- [x] Offline high-quality render → MP4 + GIF (frame-exact)
+- [ ] Seamless loop option for MP4/GIF
+- [ ] Tiled export for A1/A0 at 300 dpi (now capped at 8192 px ≈ 175 dpi for A0)
 
 ## Phase 5 — Presets, sharing, deploy
 - [ ] Save/load preset JSON

@@ -53,3 +53,23 @@ export function resizeCanvas(canvas: HTMLCanvasElement, scale: number): boolean 
   canvas.height = h;
   return true;
 }
+
+/** Bind a texture to a texture unit and point a sampler uniform at it. */
+export function bindTexture(
+  gl: WebGL2RenderingContext,
+  unit: number,
+  texture: WebGLTexture,
+  uniform: WebGLUniformLocation | null,
+): void {
+  gl.activeTexture(gl.TEXTURE0 + unit);
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.uniform1i(uniform, unit);
+}
+
+/** Replace lines like `#include "osc"` with shared GLSL code (WebGL has no #include of its own). */
+export function includeGlsl(src: string, libs: Record<string, string>): string {
+  return src.replace(/^#include "([\w-]+)"\s*$/gm, (_, name: string) => {
+    if (!(name in libs)) throw new Error(`Unknown GLSL include: ${name}`);
+    return libs[name];
+  });
+}

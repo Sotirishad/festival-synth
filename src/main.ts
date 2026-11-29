@@ -1,45 +1,76 @@
-// Entry point: set up WebGL2, the control panel, and the render loop.
+// Entry point: set up WebGL2, the module chain, the control panel, and the render loop.
 
-import { createGL, createProgram, drawFullscreen, resizeCanvas } from './gl/context';
-import testPatternSrc from './gl/testPattern.glsl?raw';
+import { bindTexture, createGL, createProgram, drawFullscreen, resizeCanvas } from './gl/context';
+import presentSrc from './gl/present.glsl?raw';
+import { createChain } from './engine/chain';
+import { createGlitch } from './modules/glitch/module';
+import { createInvert } from './modules/invert/module';
+import { createOscillatorPair } from './modules/oscillator/pair';
+import { createShape } from './modules/shape/module';
+import { createStairs } from './modules/stairs/module';
+import { createRealMode } from './modules/realMode/module';
 import { state } from './state/state';
 import { createPanel } from './ui/panel';
 import { createFpsCounter } from './ui/fps';
+import { createLayout } from './ui/layout';
+import { resolveFormat } from './format/format';
+import { createExporter } from './export/exporter';
 
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
 const gl = createGL(canvas);
-
-const program = createProgram(gl, testPatternSrc);
-const uniforms = {
-  time: gl.getUniformLocation(program, 'uTime'),
-  resolution: gl.getUniformLocation(program, 'uResolution'),
-  scale: gl.getUniformLocation(program, 'uScale'),
-  hue: gl.getUniformLocation(program, 'uHue'),
-};
 gl.bindVertexArray(gl.createVertexArray());
 
-createPanel(state);
+const oscPair = createOscillatorPair(gl, () => state.modules);
+const chain = createChain(gl, [
+  ...oscPair.modules,
+  createShape(gl, 'shapeA', 'Shape A', oscPair),
+  createShape(gl, 'shapeB', 'Shape B', oscPair),
+  createStairs(gl),
+  createInvert(gl),
+  createGlitch(gl),
+  createRealMode(gl),
+]);
+
+const present = createProgram(gl, presentSrc);
+const uImage = gl.getUniformLocation(present, 'uImage');
+
+// Largest side we render in one pass. Capped at 8192 px even on GPUs that allow more, because the
+// chain keeps several full-size images in memory. Bigger formats will be exported in tiles (Phase 4).
+const gpuMax = Math.min(8192, gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+const exporter = createExporter(gl, chain, state, gpuMax, () => time);
+createPanel(state, chain, gpuMax, exporter);
+const layout = createLayout(canvas, document.getElementById('trim')!);
 const fps = createFpsCounter(document.getElementById('fps')!);
 
 let time = 0;
 let lastNow = performance.now();
 
 function frame(now: number) {
-  const dt = (now - lastNow) / 1000;
+  // While exporting, the exporter owns the GPU: skip the live preview.
+  if (exporter.busy) {
+    lastNow = now;
+    requestAnimationFrame(frame);
+    return;
+  }
+  const dt = state.output.paused ? 0 : (now - lastNow) / 1000;
   lastNow = now;
-  if (!state.output.paused) time += dt * state.testPattern.speed;
+  time += dt;
 
+  layout.apply(resolveFormat(state.format, gpuMax));
   resizeCanvas(canvas, state.output.renderScale);
-  gl.viewport(0, 0, canvas.width, canvas.height);
+  const image = chain.render({ time, dt, width: canvas.width, height: canvas.height }, state);
 
-  gl.useProgram(program);
-  gl.uniform1f(uniforms.time, time);
-  gl.uniform2f(uniforms.resolution, canvas.width, canvas.height);
-  gl.uniform1f(uniforms.scale, state.testPattern.scale);
-  gl.uniform1f(uniforms.hue, state.testPattern.hue);
+  // Show the chain's final image on screen.
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.useProgram(present);
+  bindTexture(gl, 0, image, uImage);
   drawFullscreen(gl);
 
   fps.tick(now, state.output.showFps);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// Dev only: lets us inspect/tweak the state from the browser console (window.synth.state),
+// and reset the oscillator drift for repeatable test pictures.
+if (import.meta.env.DEV) (window as unknown as { synth: unknown }).synth = { state, resetClocks: () => oscPair.reset() };
