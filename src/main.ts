@@ -18,6 +18,9 @@ import { createFpsCounter } from './ui/fps';
 import { createLayout } from './ui/layout';
 import { resolveFormat } from './format/format';
 import { createExporter } from './export/exporter';
+import { createAudioEngine } from './audio/engine';
+import { createAnalysis } from './audio/analysis';
+import { signals } from './audio/signals';
 
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
 const gl = createGL(canvas);
@@ -44,12 +47,26 @@ const uImage = gl.getUniformLocation(present, 'uImage');
 // chain keeps several full-size images in memory. Bigger formats will be exported in tiles (Phase 4).
 const gpuMax = Math.min(8192, gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
 const exporter = createExporter(gl, chain, state, gpuMax, () => time);
-createPanel(state, chain, gpuMax, exporter);
+const audio = createAudioEngine(() => state.audio);
+const analysis = createAnalysis();
+createPanel(state, chain, gpuMax, exporter, audio);
 const layout = createLayout(canvas, document.getElementById('trim')!);
 const fps = createFpsCounter(document.getElementById('fps')!);
 
 let time = 0;
 let lastNow = performance.now();
+
+// Audio analysis runs on its own steady clock (~60× per second), independent of how fast the
+// picture renders, so beat detection stays reliable even when a heavy patch slows the preview down.
+// It keeps running while the picture is paused. It only fills `signals`; nothing visual reads it directly.
+let lastAudioNow = performance.now();
+setInterval(() => {
+  const now = performance.now();
+  const audioDt = Math.min(0.25, (now - lastAudioNow) / 1000);
+  lastAudioNow = now;
+  const data = audio.read();
+  analysis.update(signals, data?.freq ?? null, data?.time ?? null, audio.sampleRate, audioDt, state.audio);
+}, 1000 / 60);
 
 function frame(now: number) {
   // While exporting, the exporter owns the GPU: skip the live preview.
@@ -79,4 +96,4 @@ requestAnimationFrame(frame);
 
 // Dev only: lets us inspect/tweak the state from the browser console (window.synth.state),
 // and reset the oscillator drift for repeatable test pictures.
-if (import.meta.env.DEV) (window as unknown as { synth: unknown }).synth = { state, resetClocks: () => oscPair.reset() };
+if (import.meta.env.DEV) (window as unknown as { synth: unknown }).synth = { state, resetClocks: () => oscPair.reset(), audio: { engine: audio, signals } };

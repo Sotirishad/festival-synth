@@ -1,6 +1,7 @@
 // The one central state object. Plain JSON only (numbers, strings, booleans,
 // nested objects) so it can later be saved as a preset, shared as a link and undone.
 
+import { audioDefaults, type AudioSettings } from '../audio/settings';
 import { exportDefaults, type ExportSettings } from '../export/settings';
 import { formatDefaults, type FormatSettings } from '../format/format';
 import { glitchDefaults, type GlitchParams } from '../modules/glitch/params';
@@ -37,6 +38,8 @@ export interface AppState {
     /** Missing entries mean 'chain' (the previous module). */
     inputs: Partial<Record<TapId, PatchInput>>;
   };
+  /** Audio input + analysis settings (the audio itself is never stored). */
+  audio: AudioSettings;
   /** Each module's parameters, keyed by module id. */
   modules: {
     oscA: OscillatorParams;
@@ -61,6 +64,7 @@ export const defaultState = (): AppState => ({
   export: exportDefaults(),
   output: { renderScale: 1, paused: false, showFps: true },
   patch: { order: [...DEFAULT_ORDER], inputs: {} },
+  audio: audioDefaults(),
   modules: {
     oscA: oscillatorDefaults(),
     oscB: oscillatorDefaults({

@@ -33,12 +33,17 @@ Inputs (later): webcam, video file, image file, **capture card (feed the real Du
 - Matrix: any source → any parameter, with amount (+/−) and smoothing
 - Each connection is saved in the state JSON
 
-## 3. Audio reactivity
-- Input: microphone, audio file (drag & drop), later system/line-in
-- Analysis per frame: **lows / mids / highs** (adjustable crossover Hz), overall level in dB,
-  peak/onset (beat) detection, dominant frequency
-- Each band has gain, threshold, attack, release (so motion feels smooth not jittery)
-- Example behaviours: lows → shape size/break, highs → pixelation/glitch, beat → shape swap
+## 3. Audio reactivity (Audio menu, bottom of the panel)
+- Input: **off / microphone / audio file / test signal**. Load button or drag & drop a file onto the window
+  (mp3, wav, m4a, aac, ogg, flac; it stays on this computer). Play/pause, loop and volume for files and the
+  test signal. The mic is analysed only, never played back. Test signal = kick / hats / sweep at an adjustable BPM.
+- Analysis (about 60× per second, own clock): **lows / mids / highs** (crossovers 40–1000 Hz and 1–12 kHz),
+  level in **dB**, **dominant frequency** (Hz), **beat** + BPM estimate.
+- Each band (+ level) has gain, attack, release, so motion feels smooth, not jittery. Beat has a sensitivity control.
+- Live meters: mini spectrum with crossover lines + pitch marker, LOWS/MIDS/HIGHS/LEVEL bars, pitch, beat light, BPM.
+- Output: one shared `signals` object (lows, mids, highs, level, pitch, beat = 0–1), read by the mod matrix (Phase 2 · 2).
+- Example behaviours (Phase 2 · 2–5): lows → shape size/break, highs → pixelation/glitch, beat → shape swap,
+  level → Keyer threshold, pitch → hue.
 
 ## 4. Typography
 - Text input, font upload (incl. variable fonts), size, tracking, leading, alignment

@@ -30,3 +30,7 @@ html, body { margin: 0; height: 100%; background: #1c1c1e; overflow: hidden; }
 /* Patch diagram inside the panel. */
 .patch-diagram { padding: 4px 4px 2px; }
 .patch-diagram svg { display: block; width: 100%; height: auto; }
+
+/* Audio meters inside the panel. */
+.audio-meters-wrap { padding: 4px 4px 2px; }
+.audio-meters { display: block; width: 100%; height: auto; border-radius: 3px; }

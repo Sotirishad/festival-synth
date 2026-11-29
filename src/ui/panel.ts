@@ -13,6 +13,8 @@ import type { Exporter } from '../export/exporter';
 import { addPatchControls } from './patchControls';
 import { createPatchDiagram } from './patchDiagram';
 import { isTap } from '../modules/common/taps';
+import { addAudioFolder } from '../audio/audioPanel';
+import type { AudioEngine } from '../audio/engine';
 
 type Container = { children: unknown[] };
 type FolderLike = { title?: string; expanded?: boolean; children?: unknown[] };
@@ -38,9 +40,16 @@ function restoreExpanded(c: Container, saved: Map<string, boolean>, path = '') {
   }
 }
 
-export function createPanel(state: AppState, chain: Chain, gpuMax: number, exporter: Exporter): void {
+export function createPanel(
+  state: AppState,
+  chain: Chain,
+  gpuMax: number,
+  exporter: Exporter,
+  audio: AudioEngine,
+): void {
   let pane: Pane;
   let diagram: { draw(): void; dispose(): void } | undefined;
+  let audioUi: { dispose(): void } | undefined;
 
   function build() {
     pane = new Pane({ title: 'Visual Synth' });
@@ -79,6 +88,9 @@ export function createPanel(state: AppState, chain: Chain, gpuMax: number, expor
       addResetButton(folder, params, moduleDefaults, { keep: ['enabled'] });
     }
 
+    // Audio menu last, under all the video modules.
+    audioUi = addAudioFolder(pane, state.audio, audio);
+
     pane.on('change', () => diagram?.draw());
   }
 
@@ -87,6 +99,7 @@ export function createPanel(state: AppState, chain: Chain, gpuMax: number, expor
     const scroll = scroller?.scrollTop ?? 0;
     const expanded = collectExpanded(pane as unknown as Container);
     diagram?.dispose();
+    audioUi?.dispose();
     pane.dispose();
     build();
     restoreExpanded(pane as unknown as Container, expanded);

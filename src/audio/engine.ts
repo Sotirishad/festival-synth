@@ -1,0 +1,154 @@
+// Audio engine: plays / listens to the chosen source and feeds an analyser.
+// The AudioContext starts on your first click (browsers require a user gesture).
+
+import { createTestSignal, type TestSignal } from './testSignal';
+import type { AudioSettings, AudioSource } from './settings';
+
+export interface AudioEngine {
+  /** Human-readable status for the panel. */
+  readonly status: string;
+  readonly playing: boolean;
+  readonly sampleRate: number;
+  /** Switch source ('off' stops everything). Call from a click / change handler. */
+  setSource(source: AudioSource): Promise<void>;
+  loadFile(file: File): void;
+  togglePlay(): void;
+  /** Apply volume / loop / bpm changes. */
+  apply(): void;
+  /** Latest spectrum (dB per bin) and waveform, or null when nothing is running. */
+  read(): { freq: Float32Array; time: Float32Array } | null;
+}
+
+export function createAudioEngine(settings: () => AudioSettings): AudioEngine {
+  let ctx: AudioContext | null = null;
+  let analyser: AnalyserNode;
+  let monitor: GainNode; // → speakers (files + test signal only)
+  let freq: Float32Array<ArrayBuffer>;
+  let time: Float32Array<ArrayBuffer>;
+  let current: AudioSource = 'off';
+  let status = 'Off — choose a source';
+
+  let mic: { stream: MediaStream; node: MediaStreamAudioSourceNode } | null = null;
+  let test: TestSignal | null = null;
+  const audioEl = new Audio();
+  audioEl.crossOrigin = 'anonymous';
+  let elNode: MediaElementAudioSourceNode | null = null;
+  let fileName = '';
+
+  function ensure(): AudioContext {
+    if (!ctx) {
+      ctx = new AudioContext();
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 4096;
+      analyser.smoothingTimeConstant = 0.2;
+      freq = new Float32Array(analyser.frequencyBinCount);
+      time = new Float32Array(analyser.fftSize);
+      monitor = ctx.createGain();
+      monitor.connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended') void ctx.resume();
+    return ctx;
+  }
+
+  function stopAll() {
+    if (mic) {
+      mic.stream.getTracks().forEach((t) => t.stop());
+      mic.node.disconnect();
+      mic = null;
+    }
+    if (test) {
+      test.stop();
+      test = null;
+    }
+    audioEl.pause();
+  }
+
+  const fmt = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '–:––');
+
+  const engine: AudioEngine = {
+    get status() {
+      if (current === 'file' && fileName) {
+        return `${fileName} · ${fmt(audioEl.currentTime)} / ${fmt(audioEl.duration)}${audioEl.paused ? ' (paused)' : ''}`;
+      }
+      if (current === 'test') return `Test signal · ${settings().bpm} BPM${test ? '' : ' (paused)'}`;
+      return status;
+    },
+    get playing() {
+      return current === 'mic' ? !!mic : current === 'test' ? !!test : current === 'file' ? !audioEl.paused : false;
+    },
+    get sampleRate() {
+      return ctx?.sampleRate ?? 48000;
+    },
+
+    async setSource(source) {
+      stopAll();
+      current = source;
+      if (source === 'off') {
+        status = 'Off — choose a source';
+        return;
+      }
+      const c = ensure();
+      if (source === 'test') {
+        test = createTestSignal(c, settings().bpm);
+        test.output.connect(analyser);
+        test.output.connect(monitor);
+      } else if (source === 'mic') {
+        status = 'Asking for microphone permission…';
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+          });
+          if (current !== 'mic') return stream.getTracks().forEach((t) => t.stop());
+          const node = c.createMediaStreamSource(stream);
+          node.connect(analyser); // analysed only — never sent to the speakers (no feedback)
+          mic = { stream, node };
+          status = 'Microphone · listening';
+        } catch (e) {
+          status = `Microphone not available: ${(e as Error).name === 'NotAllowedError' ? 'permission was refused (allow it in the browser’s site settings)' : (e as Error).message}`;
+        }
+      } else if (source === 'file') {
+        if (!elNode) {
+          elNode = c.createMediaElementSource(audioEl);
+          elNode.connect(analyser);
+          elNode.connect(monitor);
+        }
+        status = 'No file loaded — click “load audio file…” or drop a file on the window';
+        if (fileName) void audioEl.play();
+      }
+      engine.apply();
+    },
+
+    loadFile(file) {
+      if (audioEl.src) URL.revokeObjectURL(audioEl.src);
+      audioEl.src = URL.createObjectURL(file); // stays on this computer
+      fileName = file.name;
+    },
+
+    togglePlay() {
+      if (current === 'file' && fileName) {
+        if (audioEl.paused) void audioEl.play();
+        else audioEl.pause();
+      } else if (current === 'test') {
+        if (test) {
+          test.stop();
+          test = null;
+        } else void engine.setSource('test');
+      }
+    },
+
+    apply() {
+      const s = settings();
+      if (monitor) monitor.gain.value = s.volume;
+      audioEl.loop = s.loop;
+      test?.setBpm(s.bpm);
+    },
+
+    read() {
+      if (!ctx || current === 'off') return null;
+      analyser.getFloatFrequencyData(freq);
+      analyser.getFloatTimeDomainData(time);
+      return { freq, time };
+    },
+  };
+  return engine;
+}

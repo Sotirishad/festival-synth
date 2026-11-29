@@ -19,12 +19,18 @@
 - [x] Encoder / output stage
 - [x] Simple patch UI: choose which module feeds which (position + input per module, live patch diagram)
 
-## Phase 2 — Modulation + audio
-- [ ] LFOs + mod matrix (source → param, amount, smoothing)
-- [ ] Mic + audio file input
-- [ ] Band analysis (lows/mids/highs, dB, beat detection) with visual meters
-- [ ] Audio bands as mod sources
-- [ ] Reactive "break" behaviours (pixelate, glitch, shape swap)
+## Phase 2 — Audio reactivity (dedicated **Audio** menu at the bottom of the panel, under the video modules)
+Sound drives shapes, colours, effects and transitions through lows, mids, highs, level (dB) and
+dominant frequency. Audio is only ever a *modulation source*: it never gets wired into a module directly.
+- [x] 1. Audio input + analysis + live meters: microphone / audio file / built-in test signal →
+      lows, mids, highs (adjustable crossovers), level in dB, dominant frequency, beat; gain + attack/release per band
+- [ ] 2. Mod matrix: route any audio signal → any numeric control (shapes, colours, effects, Keyer threshold…),
+      amount ±, range, smoothing; base values stay in state, modulation is applied on top each frame
+- [ ] 3. LFOs as extra mod sources (sine / triangle / saw / square / random, rate, sync to beat)
+- [ ] 4. Triggers: beat / threshold crossings → discrete changes (next shape / waveform / palette, glitch burst,
+      colour flip) + reactive "break" behaviours (pixelate, slice, shape swap)
+- [ ] 5. Transitions: scene snapshots (A/B) with beat-synced or audio-driven crossfade / morph
+- [ ] 6. Audio-synced export: render MP4 frame by frame from an audio file's analysis and include the soundtrack
 
 ## Phase 3 — Typography
 - [ ] Text layer rendered to texture, font upload
