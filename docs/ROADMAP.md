@@ -32,13 +32,27 @@ dominant frequency. Audio is only ever a *modulation source*: it never gets wire
 - [x] 5. Transitions: scene snapshots (A/B) with beat-synced or audio-driven crossfade / morph
 - [x] 6. Audio-synced export: render MP4 frame by frame from an audio file's analysis and include the soundtrack
 
-## Phase 3 — Typography
+## Phase 3 — Image & video input (JPEG, PNG, SVG, MP4 — no PDF)
+Pictures and video clips become sources in the rack: a **Media** module you patch like any other
+(position in the chain, input, taps, diagram). Everything it has can be moved by routes, LFOs, triggers and scenes,
+and it exports at full quality. Only JPEG, PNG, SVG and MP4 are accepted; PDF is deliberately not supported.
+- [x] 1. Media A — still images (JPEG / PNG / SVG): load button + drag & drop, fit / fill / stretch / tile, position,
+      scale, rotation, mirror, colour adjust, transparency, mix with the incoming picture; joins the patch, taps,
+      diagram and mod matrix; SVG stays sharp at any export size
+- [ ] 2. MP4 video in the Media module: play / pause / loop / speed / in–out points, live preview, and frame-exact
+      MP4/GIF/still export (each frame decoded at its exact time, never screen-recorded)
+- [ ] 3. The video's own sound: use an MP4's audio track as an Audio-menu source (live reactivity, synced export
+      and soundtrack), plus playback position / speed as mod and trigger targets (scrub, jump on beat, freeze)
+- [ ] 4. Media B + media sets: a second slot, and several images/clips per slot that triggers or scenes can step
+      through (next / random image on the beat)
+
+## Phase 4 — Typography
 - [ ] Text layer rendered to texture, font upload
 - [ ] Size/weight/position as modulatable params
 - [ ] Pixel-break / slice / scatter effects driven by audio
 - [ ] Text as a modulation source
 
-## Phase 4 — Export
+## Phase 5 — Export
 - [x] Artwork formats (digital + print presets, orientation, DPI/PPI, bleed) — Format section at top of panel
 - [x] Hi-res still export (PNG/JPEG with DPI, print PDF with trim box) — Export section under Format
 - [ ] Real-time video recording
@@ -46,14 +60,14 @@ dominant frequency. Audio is only ever a *modulation source*: it never gets wire
 - [ ] Seamless loop option for MP4/GIF
 - [ ] Tiled export for A1/A0 at 300 dpi (now capped at 8192 px ≈ 175 dpi for A0)
 
-## Phase 5 — Presets, sharing, deploy
+## Phase 6 — Presets, sharing, deploy
 - [ ] Save/load preset JSON
 - [ ] Share via link
 - [ ] Deploy to Vercel/Netlify, test with colleague
 - [ ] MIDI controller mapping (optional)
-- [ ] Video/camera/capture-card input (optional)
+- [ ] Live camera / capture-card input (optional; image and video files moved to Phase 3)
 
-## Phase 6 — Festival identity
+## Phase 7 — Festival identity
 - [ ] Brand preset (palette, fonts)
 - [ ] Format templates
 - [ ] Performance pass (stable 60 fps at 1080p)

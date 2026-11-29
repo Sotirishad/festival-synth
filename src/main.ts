@@ -13,6 +13,9 @@ import { createRibbons } from './modules/ribbons/module';
 import { createColorMix } from './modules/colorMix/module';
 import { createKeyer } from './modules/keyer/module';
 import { createRealMode } from './modules/realMode/module';
+import { createMedia } from './modules/media/module';
+import { createMediaSource } from './modules/media/source';
+import { mediaBox } from './modules/media/params';
 import { state } from './state/state';
 import { createPanel } from './ui/panel';
 import { createFpsCounter } from './ui/fps';
@@ -42,8 +45,15 @@ let renderModules: AppState['modules'] = state.modules;
 let renderPatch: AppState['patch'] = state.patch; // the crossfader can blend in another scene's patch
 const renderState = (): AppState => ({ ...state, modules: renderModules, patch: renderPatch });
 
+// Largest side we render in one pass. Capped at 8192 px even on GPUs that allow more, because the
+// chain keeps several full-size images in memory. Bigger formats will be exported in tiles (Phase 5).
+const gpuMax = Math.min(8192, gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+
 const oscPair = createOscillatorPair(gl, () => renderModules);
+const mediaSourceA = createMediaSource(gl, gpuMax);
+const mediaA = createMedia(gl, 'mediaA', 'Media A', mediaSourceA);
 const chain = createChain(gl, [
+  mediaA,
   ...oscPair.modules,
   createShape(gl, 'shapeA', 'Shape A', oscPair),
   createShape(gl, 'shapeB', 'Shape B', oscPair),
@@ -60,9 +70,6 @@ const chain = createChain(gl, [
 const present = createProgram(gl, presentSrc);
 const uImage = gl.getUniformLocation(present, 'uImage');
 
-// Largest side we render in one pass. Capped at 8192 px even on GPUs that allow more, because the
-// chain keeps several full-size images in memory. Bigger formats will be exported in tiles (Phase 4).
-const gpuMax = Math.min(8192, gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
 // Before every exported frame: step modulation by that frame's exact time step (0 for stills),
 // so LFO motion is included in MP4/GIF exports.
 // Export clock for the scene engine: the real clock live, the video's time during video export.
@@ -87,6 +94,12 @@ const exporter = createExporter(
         if (clockOverride === null) exportClockBase = performance.now();
         clockOverride = exportClockBase + ms;
       }
+    },
+    // SVG pictures: draw them sharp at the export size before the first frame.
+    beforeRender: (w, h) => {
+      const p = renderModules.mediaA;
+      const box = mediaBox(p.fit, mediaSourceA.aspect, w / h);
+      return mediaSourceA.ensure(Math.max(box[0], box[1]) * h * p.scale);
     },
   },
 );
@@ -176,4 +189,4 @@ requestAnimationFrame(frame);
 
 // Dev only: lets us inspect/tweak the state from the browser console (window.synth.state),
 // and reset the oscillator drift for repeatable test pictures.
-if (import.meta.env.DEV) (window as unknown as { synth: unknown }).synth = { state, resetClocks: () => oscPair.reset(), audio: { engine: audio, signals }, modulator, renderState, lfos: lfoEngine, triggers: triggerEngine, targets: modTargets, makeTrigger, makeRoute, scenes: () => sceneEngine };
+if (import.meta.env.DEV) (window as unknown as { synth: unknown }).synth = { state, resetClocks: () => oscPair.reset(), audio: { engine: audio, signals }, modulator, renderState, lfos: lfoEngine, triggers: triggerEngine, targets: modTargets, makeTrigger, makeRoute, scenes: () => sceneEngine, media: { a: mediaA, sourceA: mediaSourceA } };

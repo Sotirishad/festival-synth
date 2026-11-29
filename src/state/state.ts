@@ -18,13 +18,14 @@ import { keyerDefaults, type KeyerParams } from '../modules/keyer/params';
 import { encoderDefaults, type EncoderParams } from '../modules/encoder/params';
 import { realModeDefaults, type RealModeParams } from '../modules/realMode/params';
 import { oscillatorDefaults, type OscillatorParams } from '../modules/oscillator/params';
+import { mediaDefaults, type MediaParams } from '../modules/media/params';
 import type { TapId } from '../modules/common/taps';
 
 /** What plugs into a module's input jack: the previous module, nothing, or an earlier module (tap). */
 export type PatchInput = 'chain' | 'black' | TapId;
 
-/** Default chain order (the patchable modules; Encoder, Glitch, Real mode always follow). */
-export const DEFAULT_ORDER: TapId[] = ['oscA', 'oscB', 'shapeA', 'shapeB', 'stairs', 'ribbons', 'colorMix', 'keyer'];
+/** Default chain order (the patchable modules; Encoder, Break, Glitch, Real mode always follow). Media A first, so every module can use the picture.. */
+export const DEFAULT_ORDER: TapId[] = ['mediaA', 'oscA', 'oscB', 'shapeA', 'shapeB', 'stairs', 'ribbons', 'colorMix', 'keyer'];
 
 export interface AppState {
   /** Artwork size: preset, orientation, DPI/PPI, bleed. */
@@ -55,6 +56,8 @@ export interface AppState {
   scenes: SceneSettings;
   /** Each module's parameters, keyed by module id. */
   modules: {
+    /** Your own picture (JPEG / PNG / SVG); the file itself is never stored. */
+    mediaA: MediaParams;
     oscA: OscillatorParams;
     oscB: OscillatorParams;
     shapeA: ShapeParams;
@@ -85,6 +88,7 @@ export const defaultState = (): AppState => ({
   triggers: [],
   scenes: scenesDefaults(),
   modules: {
+    mediaA: mediaDefaults(),
     oscA: oscillatorDefaults(),
     oscB: oscillatorDefaults({
       enabled: false,

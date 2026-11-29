@@ -2,7 +2,7 @@
 // everything else (dropdowns, switches) switches halfway.
 
 import { getTarget } from '../mod/targets';
-import type { AppState } from '../state/state';
+import { DEFAULT_ORDER, type AppState } from '../state/state';
 
 type Bag = Record<string, Record<string, unknown>>;
 export type Modules = AppState['modules'];
@@ -56,8 +56,11 @@ export function applyInPlace(target: Modules, values: Modules): void {
 
 /** Copy a patch (order + inputs) into the existing patch object. Returns true if the order changed. */
 export function applyPatchInPlace(target: AppState['patch'], patch: AppState['patch']): boolean {
-  const changed = target.order.join() !== patch.order.join();
-  if (changed) target.order.splice(0, target.order.length, ...patch.order);
+  // A scene saved before a module existed keeps that module in the rack (at its default spot).
+  const order = [...patch.order];
+  for (const id of DEFAULT_ORDER) if (!order.includes(id)) order.splice(DEFAULT_ORDER.indexOf(id), 0, id);
+  const changed = target.order.join() !== order.join();
+  if (changed) target.order.splice(0, target.order.length, ...order);
   for (const k of Object.keys(target.inputs)) delete (target.inputs as Record<string, unknown>)[k];
   Object.assign(target.inputs, clone(patch.inputs));
   return changed;

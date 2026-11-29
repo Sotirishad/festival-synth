@@ -19,6 +19,8 @@ export interface SyncHooks {
   setSignals(snap: SignalSnapshot): void;
   /** Video time in ms for the scene engine (null = back to the real clock). */
   setClock(ms: number | null): void;
+  /** Before rendering at the export size (e.g. draw SVG pictures sharp at that size). */
+  beforeRender?(width: number, height: number): Promise<void>;
 }
 
 /** Copy part of an AudioBuffer (seconds). */
@@ -117,6 +119,7 @@ export function createExporter(
             onFrame: (_i, t) => sync?.setClock(t * 1000),
           };
 
+          await sync?.beforeRender?.(job.width, job.height);
           let withSound = false;
           if (s.audioSync) {
             const file = sync?.audioFile();
@@ -152,6 +155,7 @@ export function createExporter(
           if (fit < 1) note = ` · ${f.label} exported at ${Math.floor(dpi)} dpi (GPU limit ${gpuMax} px)`;
           exporter.status = `Rendering ${width} × ${height}…`;
           await new Promise((r) => setTimeout(r, 0)); // let the panel show the status
+          await sync?.beforeRender?.(width, height);
           const pixels = renderer.render({ time: getTime(), dt: 0, width, height });
 
           let bytes: Uint8Array;

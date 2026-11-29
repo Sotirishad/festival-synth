@@ -2,6 +2,7 @@
 // analysis settings. The engine and signals live outside the panel, so rebuilding the panel
 // (e.g. when re-ordering the patch) never interrupts the sound.
 
+import { registerDrop } from '../ui/dropFiles';
 import type { Pane } from 'tweakpane';
 import { addCurvedSlider } from '../ui/curvedSlider';
 import { addResetButton } from '../ui/resetButton';
@@ -20,7 +21,6 @@ const fileInput = document.createElement('input');
 fileInput.type = 'file';
 fileInput.accept = 'audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac';
 
-let dropInstalled = false;
 
 export function addAudioFolder(
   pane: Pane,
@@ -104,21 +104,11 @@ export function addAudioFolder(
     fileInput.value = '';
   };
 
-  // Drag & drop an audio file anywhere on the window (installed once).
-  currentUseFile = useFile;
-  if (!dropInstalled) {
-    dropInstalled = true;
-    window.addEventListener('dragover', (e) => e.preventDefault());
-    window.addEventListener('drop', (e) => {
-      const f = [...(e.dataTransfer?.files ?? [])].find((x) => x.type.startsWith('audio/') || /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(x.name));
-      if (!f) return;
-      e.preventDefault();
-      currentUseFile?.(f);
-    });
-  }
+  // Drag & drop an audio file anywhere on the window (the latest panel's handler is used).
+  registerDrop('audio', {
+    accepts: (x) => x.type.startsWith('audio/') || /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(x.name),
+    use: useFile,
+  });
 
   return { dispose: () => meters.dispose() };
 }
-
-/** The latest panel's file handler (the panel can be rebuilt; drop always uses the current one). */
-let currentUseFile: ((f: File) => void) | null = null;

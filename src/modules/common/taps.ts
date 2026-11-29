@@ -2,6 +2,7 @@
 // Order = chain order. A tap only works if that module is on and comes earlier in the chain.
 
 export const TAP_SOURCES = {
+  mediaA: 'Media A',
   oscA: 'Oscillator A',
   oscB: 'Oscillator B',
   shapeA: 'Shape A',

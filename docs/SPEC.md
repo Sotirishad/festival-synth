@@ -9,6 +9,7 @@ typography, high-res export, presets, and sharing with a collaborator. Used to b
 
 | Module | What it does (web version) | Key params |
 |---|---|---|
+| Media A (first in the chain, off by default) | Your own picture (JPEG / PNG / SVG — no PDF): load button or drag & drop. Fit / fill / stretch / fit width / fit height, outside = black / repeat / mirror repeat / transparent; transparency of PNG/SVG shows the incoming picture. SVG is re-drawn at the size being rendered (sharp at any export size). The file stays on this computer and is not saved in the state | fit, outside, x, y, scale, rotation, spin, mirror H/V, brightness, contrast, saturation, hue, black & white, invert, use transparency, level, mix |
 | Oscillator A / B | Generates waveforms across the frame (horizontal, vertical, radial) | waveform (sine/tri/saw/square), freq, phase, rate/drift, direction, sync |
 | Shape A / B (DSG3) | H and V axis signals (built-in position or Oscillator A/B), folded and curved, combined into a shape | shape (diamond, square, cross, x-lines, circle, star), fill gradient/solid, threshold, softness, H/V source, fold H/V, curve H/V, x, y, width, height, repeat, rotation, spin, invert, level, offset, mix |
 | Ribbons | Picks a brightness window (center/span), stretches it into a ramp; outputs ramp up/down, key, D0–D2 bits or bits → RGB (8 flat colours) | output, bit order, center, span, sweep, repeat, softness, outside (black/original/white), enable (always / osc A / osc B) + invert (EN̄), invert, level, mix |
@@ -20,13 +21,14 @@ typography, high-res export, presets, and sharing with a collaborator. Used to b
 | Glitch (final stage, before Real mode) | Horizontal bands of the picture jump sideways and wrap around | chance, band size, size variation, shift, speed |
 | Real mode (final stage, always last) | Analog artefacts of a real video signal | lines, scanlines, smear, ringing, chroma shift/bleed, jitter, flag, h-shift, v-roll, noise, streaks, master amount |
 
-Inputs (later): webcam, video file, image file, **capture card (feed the real Dual Vision in)**.
+Inputs: image files (Media A, Phase 3 · 1) · MP4 video (Phase 3 · 2) · later: webcam, **capture card (feed the real Dual Vision in)**.
 
 ## 2. Patch (signal routing)
 - Modules run in a chain whose **order** you choose (`position` in each module section).
 - Each module's **input** = previous in chain (default) · nothing (black) · **tap** of any earlier, enabled module.
 - Keyer (background / key) and Encoder (R/G/B) can also tap earlier modules.
-- Fixed output stage after the patch: Encoder → Glitch → Real mode.
+- Fixed output stage after the patch: Encoder → Break → Glitch → Real mode.
+- Drag & drop anywhere on the window: images → Media A, audio → Audio menu, anything else → a short message.
 - A live **patch diagram** (Patch section) shows boxes and cables. "reset patch" restores the default order and inputs.
 
 ## 2a. Scenes (Scenes section, after Patch)
