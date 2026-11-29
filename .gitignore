@@ -6,3 +6,6 @@ dist
 .env.*
 .claude/settings.local.json
 docs/reference/*.pdf
+
+# Large reference files (GitHub rejects files over 100 MB) — kept locally only
+docs/reference/LZX_DoubleVision_Patch_Sotiris.pdf
