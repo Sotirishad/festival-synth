@@ -11,17 +11,24 @@ typography, high-res export, presets, and sharing with a collaborator. Used to b
 |---|---|---|
 | Oscillator A / B | Generates waveforms across the frame (horizontal, vertical, radial) | waveform (sine/tri/saw/square), freq, phase, rate/drift, direction, sync |
 | Shape A / B (DSG3) | H and V axis signals (built-in position or Oscillator A/B), folded and curved, combined into a shape | shape (diamond, square, cross, x-lines, circle, star), fill gradient/solid, threshold, softness, H/V source, fold H/V, curve H/V, x, y, width, height, repeat, rotation, spin, invert, level, offset, mix |
-| Ribbons | Folds/slices a signal into bands (wavefolder-like) | count, width, fold amount, offset |
-| Stairs | Quantizes a signal into steps | steps, smoothness, offset |
-| Color mix | Turns grayscale signals into colour, blends layers | palette / RGB mapping, hue, sat, blend mode |
-| Keyer | Cuts one layer into another by brightness or colour | threshold, softness, invert, source A/B |
-| Encoder (output) | Colour space and gamma | hue, sat, gamma |
+| Ribbons | Picks a brightness window (center/span), stretches it into a ramp; outputs ramp up/down, key, D0–D2 bits or bits → RGB (8 flat colours) | output, bit order, center, span, sweep, repeat, softness, outside (black/original/white), enable (always / osc A / osc B) + invert (EN̄), invert, level, mix |
+| Stairs | Cuts each colour channel of the incoming image into N bands | mode (steps / ramps / folds / lines), steps 1–256, phase, flow, gain, offset, smooth, line width, anti-alias, invert, level, mix |
+| Color mix | Colours the incoming picture: palette gradient map (2–5 colour stops), rainbow, or RGB matrix (Matrix Mixer) | mode, colours c1–c5 + count, blend smooth/hard, repeat, shift, flow, keep brightness, 3×3 matrix, hue, saturation, contrast, brightness, mix |
+| Keyer (FKG3) | Cuts the incoming picture (foreground) into a background, using a key from any picture | background (black / white / colour / tap of an earlier module), key from (foreground / background / tap), key mode (brightness / red / green / blue / colour), key colour, threshold, softness, invert key, view (composite / key matte), mix |
+| Encoder (ESG3, fixed output stage) | Builds R, G, B from separate sources ("cables"), each with contrast (gain) and brightness (offset); then master finishing. Neutral and on by default | per channel: source (incoming / incoming brightness / tap / off), contrast −4…4, brightness ±1 · master: monochrome, contrast, brightness, gamma, saturation |
 | Glitch (final stage, before Real mode) | Horizontal bands of the picture jump sideways and wrap around | chance, band size, size variation, shift, speed |
 | Real mode (final stage, always last) | Analog artefacts of a real video signal | lines, scanlines, smear, ringing, chroma shift/bleed, jitter, flag, h-shift, v-roll, noise, streaks, master amount |
 
 Inputs (later): webcam, video file, image file, **capture card (feed the real Dual Vision in)**.
 
-## 2. Modulation (the "patch")
+## 2. Patch (signal routing)
+- Modules run in a chain whose **order** you choose (`position` in each module section).
+- Each module's **input** = previous in chain (default) · nothing (black) · **tap** of any earlier, enabled module.
+- Keyer (background / key) and Encoder (R/G/B) can also tap earlier modules.
+- Fixed output stage after the patch: Encoder → Glitch → Real mode.
+- A live **patch diagram** (Patch section) shows boxes and cables. "reset patch" restores the default order and inputs.
+
+## 2b. Modulation (the "patch" for parameters)
 - Sources: Osc A/B, LFOs, audio bands, envelope follower, typography, mouse, MIDI
 - Matrix: any source → any parameter, with amount (+/−) and smoothing
 - Each connection is saved in the state JSON

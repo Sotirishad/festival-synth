@@ -30,21 +30,6 @@ uniform float uInvert, uLevel, uOffset;
 uniform int uMixMode;
 uniform float uMixAmount;
 
-// Full oscillator value as the oscillator itself would draw it (incl. sync and partner FM).
-float oscFull(Osc self, Osc partner, float fm, int sync, float aspect) {
-  float ph;
-  if (sync == 1 && partner.freq > 1e-4) {
-    ph = fract(oscPhase(partner, vUv, aspect)) * (self.freq / partner.freq) + self.phase;
-  } else {
-    ph = oscPhase(self, vUv, aspect);
-  }
-  if (fm != 0.0) {
-    float pph = oscPhase(partner, vUv, aspect);
-    ph += fm * (oscWave(partner, pph, oscAaWidth(pph, 1.0), 1.0) - 0.5);
-  }
-  return oscWave(self, ph, oscAaWidth(ph, 1.0), 1.0);
-}
-
 // Built-in axis: 1 at the shape's centre line, 0 at its edge, and keeps falling below 0 outside
 // (so a single shape doesn't leak lines along its axes). Tiled when repeat > 1.
 float builtinAxis(float c, float size) {
@@ -54,8 +39,8 @@ float builtinAxis(float c, float size) {
 }
 
 float axis(int source, float c, float size, float aspect) {
-  if (source == 1) return oscFull(uOscA, uOscB, uFmA, uSyncA, aspect);
-  if (source == 2) return oscFull(uOscB, uOscA, uFmB, uSyncB, aspect);
+  if (source == 1) return oscFull(uOscA, uOscB, uFmA, uSyncA, vUv, aspect);
+  if (source == 2) return oscFull(uOscB, uOscA, uFmB, uSyncB, vUv, aspect);
   return builtinAxis(c, size);
 }
 

@@ -3,12 +3,22 @@
 
 import { exportDefaults, type ExportSettings } from '../export/settings';
 import { formatDefaults, type FormatSettings } from '../format/format';
-import { invertDefaults, type InvertParams } from '../modules/invert/params';
 import { glitchDefaults, type GlitchParams } from '../modules/glitch/params';
 import { shapeDefaults, type ShapeParams } from '../modules/shape/params';
 import { stairsDefaults, type StairsParams } from '../modules/stairs/params';
+import { ribbonsDefaults, type RibbonsParams } from '../modules/ribbons/params';
+import { colorMixDefaults, type ColorMixParams } from '../modules/colorMix/params';
+import { keyerDefaults, type KeyerParams } from '../modules/keyer/params';
+import { encoderDefaults, type EncoderParams } from '../modules/encoder/params';
 import { realModeDefaults, type RealModeParams } from '../modules/realMode/params';
 import { oscillatorDefaults, type OscillatorParams } from '../modules/oscillator/params';
+import type { TapId } from '../modules/common/taps';
+
+/** What plugs into a module's input jack: the previous module, nothing, or an earlier module (tap). */
+export type PatchInput = 'chain' | 'black' | TapId;
+
+/** Default chain order (the patchable modules; Encoder, Glitch, Real mode always follow). */
+export const DEFAULT_ORDER: TapId[] = ['oscA', 'oscB', 'shapeA', 'shapeB', 'stairs', 'ribbons', 'colorMix', 'keyer'];
 
 export interface AppState {
   /** Artwork size: preset, orientation, DPI/PPI, bleed. */
@@ -21,9 +31,11 @@ export interface AppState {
     paused: boolean;
     showFps: boolean;
   };
-  /** How modules are wired. For now a simple line: each feeds the next. */
+  /** How modules are wired: their order, and what plugs into each module's input. */
   patch: {
-    order: string[];
+    order: TapId[];
+    /** Missing entries mean 'chain' (the previous module). */
+    inputs: Partial<Record<TapId, PatchInput>>;
   };
   /** Each module's parameters, keyed by module id. */
   modules: {
@@ -32,7 +44,11 @@ export interface AppState {
     shapeA: ShapeParams;
     shapeB: ShapeParams;
     stairs: StairsParams;
-    invert: InvertParams;
+    ribbons: RibbonsParams;
+    colorMix: ColorMixParams;
+    keyer: KeyerParams;
+    /** Fixed output stage: builds R/G/B from separate sources; neutral by default. */
+    encoder: EncoderParams;
     /** Fixed final stage: block bands jumping sideways. */
     glitch: GlitchParams;
     /** Fixed final stage: analog artefacts. */
@@ -44,7 +60,7 @@ export const defaultState = (): AppState => ({
   format: formatDefaults(),
   export: exportDefaults(),
   output: { renderScale: 1, paused: false, showFps: true },
-  patch: { order: ['oscA', 'oscB', 'shapeA', 'shapeB', 'stairs', 'invert'] },
+  patch: { order: [...DEFAULT_ORDER], inputs: {} },
   modules: {
     oscA: oscillatorDefaults(),
     oscB: oscillatorDefaults({
@@ -57,7 +73,10 @@ export const defaultState = (): AppState => ({
     shapeA: shapeDefaults(),
     shapeB: shapeDefaults({ shape: 'circle', width: 0.5, height: 0.5, mixMode: 'difference' }),
     stairs: stairsDefaults(),
-    invert: invertDefaults(),
+    ribbons: ribbonsDefaults(),
+    colorMix: colorMixDefaults(),
+    keyer: keyerDefaults(),
+    encoder: encoderDefaults(),
     glitch: glitchDefaults(),
     realMode: realModeDefaults(),
   },

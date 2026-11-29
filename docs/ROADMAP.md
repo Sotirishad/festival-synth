@@ -12,12 +12,12 @@
 - [x] Glitch (block bands jumping sideways, separate from Real mode)
 - [x] Oscillator B + sync/mix between A and B
 - [x] Shape A / B
-- [ ] Stairs
-- [ ] Ribbons
-- [ ] Color mix
-- [ ] Keyer
-- [ ] Encoder / output stage
-- [ ] Simple patch UI: choose which module feeds which
+- [x] Stairs
+- [x] Ribbons
+- [x] Color mix
+- [x] Keyer
+- [x] Encoder / output stage
+- [x] Simple patch UI: choose which module feeds which (position + input per module, live patch diagram)
 
 ## Phase 2 — Modulation + audio
 - [ ] LFOs + mod matrix (source → param, amount, smoothing)

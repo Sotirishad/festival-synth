@@ -3,11 +3,14 @@
 import { bindTexture, createGL, createProgram, drawFullscreen, resizeCanvas } from './gl/context';
 import presentSrc from './gl/present.glsl?raw';
 import { createChain } from './engine/chain';
+import { createEncoder } from './modules/encoder/module';
 import { createGlitch } from './modules/glitch/module';
-import { createInvert } from './modules/invert/module';
 import { createOscillatorPair } from './modules/oscillator/pair';
 import { createShape } from './modules/shape/module';
 import { createStairs } from './modules/stairs/module';
+import { createRibbons } from './modules/ribbons/module';
+import { createColorMix } from './modules/colorMix/module';
+import { createKeyer } from './modules/keyer/module';
 import { createRealMode } from './modules/realMode/module';
 import { state } from './state/state';
 import { createPanel } from './ui/panel';
@@ -26,7 +29,10 @@ const chain = createChain(gl, [
   createShape(gl, 'shapeA', 'Shape A', oscPair),
   createShape(gl, 'shapeB', 'Shape B', oscPair),
   createStairs(gl),
-  createInvert(gl),
+  createRibbons(gl, oscPair),
+  createColorMix(gl),
+  createKeyer(gl),
+  createEncoder(gl),
   createGlitch(gl),
   createRealMode(gl),
 ]);

@@ -17,8 +17,12 @@ export interface ModuleParams {
   enabled: boolean;
 }
 
-/** Images plugged into a module's inputs, by input name (e.g. 'in'). */
-export type ModuleInputs = Record<string, WebGLTexture>;
+/**
+ * Images plugged into a module: `in` = the previous module's output, `black` = an empty image,
+ * plus "taps": the outputs of earlier enabled modules this frame, by module id (e.g. inputs.oscB).
+ * A tap is missing if that module is off or comes later in the chain.
+ */
+export type ModuleInputs = { in: WebGLTexture; black: WebGLTexture } & Record<string, WebGLTexture | undefined>;
 
 export interface VideoModule<P extends ModuleParams = ModuleParams> {
   /** Must match its key in state.modules and in state.patch.order. */

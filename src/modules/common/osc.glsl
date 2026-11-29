@@ -47,3 +47,19 @@ float oscWave(Osc o, float ph, float w, float aa) {
   v = mix(v, avg, aa * smoothstep(0.5, 1.0, w));
   return clamp(v * o.level + o.offset, 0.0, 1.0);
 }
+
+// Full oscillator value as the oscillator itself draws it, including hard sync and
+// FM from its partner (used by modules that read the oscillators: Shapes, Ribbons).
+float oscFull(Osc self, Osc partner, float fm, int sync, vec2 uv, float aspect) {
+  float ph;
+  if (sync == 1 && partner.freq > 1e-4) {
+    ph = fract(oscPhase(partner, uv, aspect)) * (self.freq / partner.freq) + self.phase;
+  } else {
+    ph = oscPhase(self, uv, aspect);
+  }
+  if (fm != 0.0) {
+    float pph = oscPhase(partner, uv, aspect);
+    ph += fm * (oscWave(partner, pph, oscAaWidth(pph, 1.0), 1.0) - 0.5);
+  }
+  return oscWave(self, ph, oscAaWidth(ph, 1.0), 1.0);
+}
