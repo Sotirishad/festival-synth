@@ -1,6 +1,7 @@
 // Runs an export: works out the real output size, renders, encodes and downloads.
 
 import type { Chain } from '../engine/chain';
+import type { FrameContext } from '../engine/types';
 import { resolveFormat } from '../format/format';
 import type { AppState } from '../state/state';
 import { buildPdf } from './pdf';
@@ -45,8 +46,11 @@ export function createExporter(
   state: AppState,
   gpuMax: number,
   getTime: () => number,
+  /** State with audio modulation applied (what's on screen). */
+  renderState: () => AppState = () => state,
+  prepare?: (ctx: FrameContext) => void,
 ): Exporter {
-  const renderer = createFrameRenderer(gl, chain, state);
+  const renderer = createFrameRenderer(gl, chain, renderState, prepare);
   let busy = false;
   let cancelled = false;
 

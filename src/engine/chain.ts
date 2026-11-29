@@ -10,9 +10,9 @@ import type { FrameContext, ModuleParams, VideoModule } from './types';
 
 /**
  * Fixed final stages, always after the patch (not patchable): the Encoder (output stage) first,
- * then Glitch, then Real mode on top — analog dirt happens after encoding, like on the hardware.
+ * then Break (pixelate / slice), then Glitch, then Real mode on top — analog dirt happens after encoding, like on the hardware.
  */
-export const POST_CHAIN = ['encoder', 'glitch', 'realMode'];
+export const POST_CHAIN = ['encoder', 'break', 'glitch', 'realMode'];
 
 export interface Chain {
   modules: VideoModule[];

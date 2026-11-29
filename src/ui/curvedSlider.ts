@@ -4,6 +4,7 @@
 // The state keeps the plain number, so presets aren't affected.
 
 import type { FolderApi } from 'tweakpane';
+import { registerTarget } from '../mod/targets';
 
 interface CurvedOptions {
   curve: 'log' | 'signed';
@@ -46,6 +47,13 @@ export function addCurvedSlider<T extends object>(
   }
 
   const lo = o.curve === 'log' ? 0 : -1;
+
+  // Also a modulation target: modulation moves along the slider's own curve.
+  const min = o.curve === 'log' ? o.min ?? 0.01 : -o.max;
+  registerTarget(obj, key, o.label ?? key, min, o.max, {
+    toNorm: (v) => (toSlider(v) - lo) / (1 - lo),
+    fromNorm: (n) => toValue(lo + n * (1 - lo)),
+  }, folder.title);
   const proxy = {
     get v() {
       return toSlider(target[key]);

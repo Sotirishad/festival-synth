@@ -9,6 +9,12 @@ import type { AudioEngine } from './engine';
 import { createMeters } from './meters';
 import { audioDefaults, type AudioSettings } from './settings';
 import { signals } from './signals';
+import type { AppState } from '../state/state';
+import type { Modulator } from '../mod/apply';
+import { addModulationFolder } from '../mod/modPanel';
+import { addLfoFolder } from '../mod/lfoPanel';
+import { addTriggerFolder } from '../mod/triggerPanel';
+import type { TriggerEngine } from '../mod/triggers';
 
 const fileInput = document.createElement('input');
 fileInput.type = 'file';
@@ -16,7 +22,16 @@ fileInput.accept = 'audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac';
 
 let dropInstalled = false;
 
-export function addAudioFolder(pane: Pane, s: AudioSettings, engine: AudioEngine): { dispose(): void } {
+export function addAudioFolder(
+  pane: Pane,
+  state: AppState,
+  engine: AudioEngine,
+  modulator: Modulator,
+  rebuild: () => void,
+  lfoValues: number[],
+  triggerEngine: TriggerEngine,
+): { dispose(): void } {
+  const s: AudioSettings = state.audio;
   const folder = pane.addFolder({ title: 'Audio' });
 
   const sourceBinding = folder.addBinding(s, 'source', {
@@ -46,7 +61,12 @@ export function addAudioFolder(pane: Pane, s: AudioSettings, engine: AudioEngine
   const beat = folder.addFolder({ title: 'Beat', expanded: false });
   beat.addBinding(s, 'beatSensitivity', { label: 'sensitivity', min: 0, max: 1 });
 
-  // Keep the chosen source; reset everything else (analysis, volume, BPM…).
+  // LFOs (movement sources), then the routes from sound / LFOs to any slider (the mod matrix).
+  addLfoFolder(folder, state.lfos, lfoValues);
+  addModulationFolder(folder, state, modulator, rebuild);
+  addTriggerFolder(folder, state, triggerEngine, rebuild);
+
+  // Keep the chosen source; reset everything else (analysis, volume, BPM…). Routes are untouched.
   addResetButton(folder, s, audioDefaults, { keep: ['source'], after: () => engine.apply() });
 
   // Meters go right under the status line. Inserted only after every row exists, because

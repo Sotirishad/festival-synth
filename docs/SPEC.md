@@ -16,6 +16,7 @@ typography, high-res export, presets, and sharing with a collaborator. Used to b
 | Color mix | Colours the incoming picture: palette gradient map (2–5 colour stops), rainbow, or RGB matrix (Matrix Mixer) | mode, colours c1–c5 + count, blend smooth/hard, repeat, shift, flow, keep brightness, 3×3 matrix, hue, saturation, contrast, brightness, mix |
 | Keyer (FKG3) | Cuts the incoming picture (foreground) into a background, using a key from any picture | background (black / white / colour / tap of an earlier module), key from (foreground / background / tap), key mode (brightness / red / green / blue / colour), key colour, threshold, softness, invert key, view (composite / key matte), mix |
 | Encoder (ESG3, fixed output stage) | Builds R, G, B from separate sources ("cables"), each with contrast (gain) and brightness (offset); then master finishing. Neutral and on by default | per channel: source (incoming / incoming brightness / tap / off), contrast −4…4, brightness ±1 · master: monochrome, contrast, brightness, gamma, saturation |
+| Break (fixed stage after the Encoder; neutral by default) | Pixelate (blocks in frame fractions) + vertical slices sliding up/down; meant to be driven by triggers / routes | pixelate, slice, slices, slice speed |
 | Glitch (final stage, before Real mode) | Horizontal bands of the picture jump sideways and wrap around | chance, band size, size variation, shift, speed |
 | Real mode (final stage, always last) | Analog artefacts of a real video signal | lines, scanlines, smear, ringing, chroma shift/bleed, jitter, flag, h-shift, v-roll, noise, streaks, master amount |
 
@@ -28,10 +29,23 @@ Inputs (later): webcam, video file, image file, **capture card (feed the real Du
 - Fixed output stage after the patch: Encoder → Glitch → Real mode.
 - A live **patch diagram** (Patch section) shows boxes and cables. "reset patch" restores the default order and inputs.
 
-## 2b. Modulation (the "patch" for parameters)
-- Sources: Osc A/B, LFOs, audio bands, envelope follower, typography, mouse, MIDI
-- Matrix: any source → any parameter, with amount (+/−) and smoothing
-- Each connection is saved in the state JSON
+## 2b. Modulation (mod matrix — Audio menu → Modulation)
+- **Routes**: source (lows / mids / highs / level / pitch / beat) → target (**any numeric slider in any module**,
+  listed as "Module · control (sub-folder)", found automatically from the panel — 122 at the time of writing).
+- Per route: on, amount −1…1 (of the slider's full range, along the slider's own curve), threshold, curve
+  (soft / linear / hard), smoothing (ms), live value readout, remove.
+- **mod amount** (master 0–2×), **add starter routes**, **remove all routes**.
+- Non-destructive: value = your slider value + amount × range × shaped signal (clamped); several routes add up.
+  Your settings never change; the renderer, the oscillator links and Export use a modulated copy.
+- **LFOs** (Audio menu → LFOs): 4 LFOs, also route sources ("LFO 1…4"). Shape (sine, triangle, saw up/down, square,
+  random steps, smooth random), sync free (rate 0.01–20 Hz) or beat (4 bars … 1/16, from detected BPM, test BPM
+  when silent, re-locks on each beat), phase, width (square), bipolar (−1…+1 = swings both ways), live scope.
+  LFOs follow the picture clock: pause freezes them, and MP4/GIF exports include their motion frame by frame.
+- **Triggers** (Audio menu → Triggers): when = beat (every 1/2/4/8/16 beats) or "rises above" (any source + level,
+  re-arms below it), chance 0–100 %. Action = next / previous / random (any dropdown, 36 found) · toggle (any on/off
+  switch incl. a module's own "on", 25 found) · burst (any slider: amount −1…1, falls back over `length` ms).
+  Live readout ("fired 12× · now: star"), starter triggers, remove / remove all. Non-destructive: your own change wins.
+- Patch diagram: ♪ = moved by sound, ∿ = moved by an LFO, ⚡ = touched by a trigger.
 
 ## 3. Audio reactivity (Audio menu, bottom of the panel)
 - Input: **off / microphone / audio file / test signal**. Load button or drag & drop a file onto the window

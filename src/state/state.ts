@@ -2,6 +2,10 @@
 // nested objects) so it can later be saved as a preset, shared as a link and undone.
 
 import { audioDefaults, type AudioSettings } from '../audio/settings';
+import { modDefaults, type ModSettings } from '../mod/types';
+import { lfoDefaults, type LfoSettings } from '../mod/lfo';
+import type { TriggerSettings } from '../mod/triggers';
+import { breakDefaults, type BreakParams } from '../modules/break/params';
 import { exportDefaults, type ExportSettings } from '../export/settings';
 import { formatDefaults, type FormatSettings } from '../format/format';
 import { glitchDefaults, type GlitchParams } from '../modules/glitch/params';
@@ -40,6 +44,12 @@ export interface AppState {
   };
   /** Audio input + analysis settings (the audio itself is never stored). */
   audio: AudioSettings;
+  /** Mod matrix: routes from audio signals / LFOs to sliders (applied on top, never changes your values). */
+  mod: ModSettings;
+  /** The 4 LFOs (movement sources for the mod matrix). */
+  lfos: LfoSettings[];
+  /** Triggers: beats / peaks → jumps (step a dropdown, flip a switch, burst a slider). */
+  triggers: TriggerSettings[];
   /** Each module's parameters, keyed by module id. */
   modules: {
     oscA: OscillatorParams;
@@ -52,6 +62,8 @@ export interface AppState {
     keyer: KeyerParams;
     /** Fixed output stage: builds R/G/B from separate sources; neutral by default. */
     encoder: EncoderParams;
+    /** Fixed stage: pixelate + slice (neutral by default, driven by triggers / routes). */
+    break: BreakParams;
     /** Fixed final stage: block bands jumping sideways. */
     glitch: GlitchParams;
     /** Fixed final stage: analog artefacts. */
@@ -65,6 +77,9 @@ export const defaultState = (): AppState => ({
   output: { renderScale: 1, paused: false, showFps: true },
   patch: { order: [...DEFAULT_ORDER], inputs: {} },
   audio: audioDefaults(),
+  mod: modDefaults(),
+  lfos: lfoDefaults(),
+  triggers: [],
   modules: {
     oscA: oscillatorDefaults(),
     oscB: oscillatorDefaults({
@@ -81,6 +96,7 @@ export const defaultState = (): AppState => ({
     colorMix: colorMixDefaults(),
     keyer: keyerDefaults(),
     encoder: encoderDefaults(),
+    break: breakDefaults(),
     glitch: glitchDefaults(),
     realMode: realModeDefaults(),
   },

@@ -11,7 +11,14 @@ export interface FrameRenderer {
   render(ctx: FrameContext): Uint8ClampedArray<ArrayBuffer>;
 }
 
-export function createFrameRenderer(gl: WebGL2RenderingContext, chain: Chain, state: AppState): FrameRenderer {
+/** `renderState` = the state the picture is drawn from (includes audio modulation, so exports match the screen). */
+export function createFrameRenderer(
+  gl: WebGL2RenderingContext,
+  chain: Chain,
+  renderState: () => AppState,
+  /** Called before each frame is drawn (steps LFOs / modulation by the frame's time step). */
+  prepare?: (ctx: FrameContext) => void,
+): FrameRenderer {
   const present = createProgram(gl, presentSrc);
   const uImage = gl.getUniformLocation(present, 'uImage');
   const fbo = gl.createFramebuffer()!;
@@ -33,7 +40,8 @@ export function createFrameRenderer(gl: WebGL2RenderingContext, chain: Chain, st
 
   return {
     render(ctx) {
-      const image = chain.render(ctx, state);
+      prepare?.(ctx);
+      const image = chain.render(ctx, renderState());
       ensureSize(ctx.width, ctx.height);
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
       gl.viewport(0, 0, w, h);

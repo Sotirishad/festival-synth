@@ -12,7 +12,7 @@ const BOX_H = 17;
 const BOX_X = 4;
 const NS = 'http://www.w3.org/2000/svg';
 
-const POST_LABELS: Record<string, string> = { encoder: 'Encoder', glitch: 'Glitch', realMode: 'Real mode' };
+const POST_LABELS: Record<string, string> = { encoder: 'Encoder', break: 'Break', glitch: 'Glitch', realMode: 'Real mode' };
 
 interface Cable {
   from: string;
@@ -57,7 +57,13 @@ export function createPatchDiagram(host: HTMLElement, state: AppState) {
     const rows = [...state.patch.order, ...POST_CHAIN];
     const enabled = (id: string) => !!(state.modules as unknown as Record<string, ModuleParams>)[id]?.enabled;
     const cables = cablesOf(state);
-    const key = JSON.stringify([rows, rows.map(enabled), state.patch.inputs, cables]);
+    // Modules moved by an active route: ♪ = by sound, ∿ = by an LFO.
+    const active = state.mod.routes.filter((r) => r.enabled && r.amount !== 0);
+    const bySound = new Set(active.filter((r) => !r.source.startsWith('lfo')).map((r) => r.target.split('.')[0]));
+    const byLfo = new Set(active.filter((r) => r.source.startsWith('lfo')).map((r) => r.target.split('.')[0]));
+    // ⚡ = touched by a trigger.
+    const byTrigger = new Set(state.triggers.filter((t) => t.enabled).map((t) => t.target.split('.')[0]));
+    const key = JSON.stringify([rows, rows.map(enabled), state.patch.inputs, cables, [...bySound], [...byLfo], [...byTrigger]]);
     if (key === lastKey) return;
     lastKey = key;
 
@@ -91,7 +97,7 @@ export function createPatchDiagram(host: HTMLElement, state: AppState) {
       }));
       const t = el('text', { x: BOX_X + 6, y: yOf(id) + 12.5, fill: '#eee', 'font-size': 10, 'font-family': 'ui-monospace, Menlo, monospace' });
       const sel = (state.patch.inputs as Record<string, string | undefined>)[id];
-      t.textContent = `${(TAP_SOURCES as Record<string, string>)[id] ?? POST_LABELS[id]}${on ? '' : ' (off)'}${sel === 'black' ? ' ← black' : ''}`;
+      t.textContent = `${(TAP_SOURCES as Record<string, string>)[id] ?? POST_LABELS[id]}${bySound.has(id) ? ' ♪' : ''}${byLfo.has(id) ? ' ∿' : ''}${byTrigger.has(id) ? ' ⚡' : ''}${on ? '' : ' (off)'}${sel === 'black' ? ' ← black' : ''}`;
       g.appendChild(t);
       svg.appendChild(g);
     }

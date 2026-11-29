@@ -15,6 +15,9 @@ import { createPatchDiagram } from './patchDiagram';
 import { isTap } from '../modules/common/taps';
 import { addAudioFolder } from '../audio/audioPanel';
 import type { AudioEngine } from '../audio/engine';
+import type { Modulator } from '../mod/apply';
+import type { TriggerEngine } from '../mod/triggers';
+import { beginModule, endModule, trackFolder } from '../mod/targets';
 
 type Container = { children: unknown[] };
 type FolderLike = { title?: string; expanded?: boolean; children?: unknown[] };
@@ -40,12 +43,23 @@ function restoreExpanded(c: Container, saved: Map<string, boolean>, path = '') {
   }
 }
 
+/** Close every folder (and every sub-folder inside it). */
+function collapseAll(c: Container) {
+  for (const child of c.children as FolderLike[]) {
+    if (typeof child.expanded === 'boolean') child.expanded = false;
+    if (child.children) collapseAll(child as Container);
+  }
+}
+
 export function createPanel(
   state: AppState,
   chain: Chain,
   gpuMax: number,
   exporter: Exporter,
   audio: AudioEngine,
+  modulator: Modulator,
+  lfoValues: number[],
+  triggerEngine: TriggerEngine,
 ): void {
   let pane: Pane;
   let diagram: { draw(): void; dispose(): void } | undefined;
@@ -79,17 +93,21 @@ export function createPanel(
       const mod = chain.modules.find((m) => m.id === id);
       const params = allParams[id];
       if (!mod || !params) continue;
-      const folder: FolderApi = pane.addFolder({ title: mod.label });
+      const folder: FolderApi = trackFolder(pane.addFolder({ title: mod.label }));
+      // Every slider, dropdown and switch of the module (incl. its own "on") becomes a
+      // modulation / trigger target.
+      beginModule(id, mod.label, params);
       folder.addBinding(params, 'enabled', { label: 'on' });
       if (isTap(id)) addPatchControls(folder, state, id, rebuild);
       mod.addControls(folder, params);
+      endModule();
       // Back to this module's starting settings; its on/off switch stays as it is.
       const moduleDefaults = () => (defaultState().modules as unknown as Record<string, ModuleParams>)[id];
       addResetButton(folder, params, moduleDefaults, { keep: ['enabled'] });
     }
 
     // Audio menu last, under all the video modules.
-    audioUi = addAudioFolder(pane, state.audio, audio);
+    audioUi = addAudioFolder(pane, state, audio, modulator, rebuild, lfoValues, triggerEngine);
 
     pane.on('change', () => diagram?.draw());
   }
@@ -108,4 +126,7 @@ export function createPanel(
   }
 
   build();
+  // On opening the program every section starts closed; open only what you need.
+  // (Re-building after a re-order keeps whatever you had open.)
+  collapseAll(pane! as unknown as Container);
 }
