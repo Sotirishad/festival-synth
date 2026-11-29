@@ -25,6 +25,7 @@ import { signals } from './audio/signals';
 import { createModulator } from './mod/apply';
 import { createLfoEngine } from './mod/lfo';
 import { createTriggerEngine, makeTrigger } from './mod/triggers';
+import { createSceneEngine, type SceneEngine } from './scenes/engine';
 import * as modTargets from './mod/targets';
 import { makeRoute } from './mod/types';
 import { buildSources } from './mod/types';
@@ -38,7 +39,8 @@ gl.bindVertexArray(gl.createVertexArray());
 // The renderer draws from `renderModules`: your settings with audio modulation added on top
 // (recomputed every frame). `state` itself is never changed by modulation.
 let renderModules: AppState['modules'] = state.modules;
-const renderState = (): AppState => ({ ...state, modules: renderModules });
+let renderPatch: AppState['patch'] = state.patch; // the crossfader can blend in another scene's patch
+const renderState = (): AppState => ({ ...state, modules: renderModules, patch: renderPatch });
 
 const oscPair = createOscillatorPair(gl, () => renderModules);
 const chain = createChain(gl, [
@@ -63,8 +65,30 @@ const uImage = gl.getUniformLocation(present, 'uImage');
 const gpuMax = Math.min(8192, gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
 // Before every exported frame: step modulation by that frame's exact time step (0 for stills),
 // so LFO motion is included in MP4/GIF exports.
-const exporter = createExporter(gl, chain, state, gpuMax, () => time, renderState, (ctx: FrameContext) =>
-  updateModulation(ctx.dt, ctx.dt),
+// Export clock for the scene engine: the real clock live, the video's time during video export.
+let clockOverride: number | null = null;
+let exportClockBase = 0;
+const clockNow = () => clockOverride ?? performance.now();
+
+const exporter = createExporter(
+  gl, chain, state, gpuMax, () => time, renderState,
+  (ctx: FrameContext) => {
+    // Video frames: scenes + modulation advance by exactly one frame (stills: dt = 0, nothing moves).
+    if (ctx.dt > 0) sceneEngine.update(ctx.dt, signals.beatCount);
+    updateModulation(ctx.dt, ctx.dt);
+  },
+  {
+    audioFile: () => audio.file,
+    audioSettings: () => state.audio,
+    setSignals: (snap) => Object.assign(signals, snap),
+    setClock: (ms) => {
+      if (ms === null) clockOverride = null;
+      else {
+        if (clockOverride === null) exportClockBase = performance.now();
+        clockOverride = exportClockBase + ms;
+      }
+    },
+  },
 );
 const audio = createAudioEngine(() => state.audio);
 const analysis = createAnalysis();
@@ -82,10 +106,23 @@ function updateModulation(dt: number, realDt: number) {
   const sources = buildSources(signals, lfoEngine.values);
   // Triggers: beats / peaks → steps, toggles and bursts.
   triggerEngine.update(state, sources, signals.beatCount, realDt);
-  const moved = modulator.apply(state, sources, realDt, triggerEngine.burstOffsets(state));
+  // Routes + bursts → offsets (incl. the scenes crossfade), then the base look (your settings, or
+  // the A/B crossfader blend), then the offsets on top, then trigger steps / toggles.
+  const offsets = modulator.computeOffsets(state, sources, realDt, triggerEngine.burstOffsets(state));
+  const base = sceneEngine.base(offsets.get('scenes.crossfade') ?? 0);
+  renderPatch = base.patch;
+  const moved = modulator.applyOffsets(state, base.modules, offsets);
   renderModules = triggerEngine.applyOverrides(state, moved);
 }
-createPanel(state, chain, gpuMax, exporter, audio, modulator, lfoEngine.values, triggerEngine);
+// Scene engine first (it registers the crossfader as a mod target before the panel lists targets).
+let panel: { refresh(): void; rebuild(): void } | undefined;
+const sceneEngine: SceneEngine = createSceneEngine(state, {
+  refresh: () => panel?.refresh(),
+  rebuild: () => panel?.rebuild(),
+  bpm: () => (signals.bpm > 0 ? signals.bpm : state.audio.bpm),
+  now: clockNow,
+});
+panel = createPanel(state, chain, gpuMax, exporter, audio, modulator, lfoEngine.values, triggerEngine, () => sceneEngine);
 const layout = createLayout(canvas, document.getElementById('trim')!);
 const fps = createFpsCounter(document.getElementById('fps')!);
 
@@ -97,6 +134,8 @@ let lastNow = performance.now();
 // It keeps running while the picture is paused. It only fills `signals`; nothing visual reads it directly.
 let lastAudioNow = performance.now();
 setInterval(() => {
+  // While exporting, the exporter feeds the signals (synced video) or holds them still.
+  if (exporter.busy) return;
   const now = performance.now();
   const audioDt = Math.min(0.25, (now - lastAudioNow) / 1000);
   lastAudioNow = now;
@@ -116,7 +155,8 @@ function frame(now: number) {
   lastNow = now;
   time += dt;
 
-  // LFOs + audio → controls (mod matrix), on top of your settings.
+  // Scene transitions / auto-play (real time, on the beat), then LFOs + audio → controls.
+  sceneEngine.update(realDt, signals.beatCount);
   updateModulation(dt, realDt);
 
   layout.apply(resolveFormat(state.format, gpuMax));
@@ -136,4 +176,4 @@ requestAnimationFrame(frame);
 
 // Dev only: lets us inspect/tweak the state from the browser console (window.synth.state),
 // and reset the oscillator drift for repeatable test pictures.
-if (import.meta.env.DEV) (window as unknown as { synth: unknown }).synth = { state, resetClocks: () => oscPair.reset(), audio: { engine: audio, signals }, modulator, renderState, lfos: lfoEngine, triggers: triggerEngine, targets: modTargets, makeTrigger, makeRoute };
+if (import.meta.env.DEV) (window as unknown as { synth: unknown }).synth = { state, resetClocks: () => oscPair.reset(), audio: { engine: audio, signals }, modulator, renderState, lfos: lfoEngine, triggers: triggerEngine, targets: modTargets, makeTrigger, makeRoute, scenes: () => sceneEngine };

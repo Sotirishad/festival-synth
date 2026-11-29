@@ -7,10 +7,33 @@ import type { AppState } from '../state/state';
 import { buildPdf } from './pdf';
 import { createFrameRenderer } from './renderFrame';
 import { encodeImage, jpegWithDpi, pngWithDpi } from './still';
-import { ExportCancelled, encodeGif, encodeMp4 } from './video';
+import { ExportCancelled, encodeGif, encodeMp4, type VideoJob } from './video';
+import { AnalysisCancelled, analyseFile, type SignalSnapshot } from '../audio/offline';
+import type { AudioSettings } from '../audio/settings';
+
+/** What the exporter needs from the rest of the app for audio-synced video. */
+export interface SyncHooks {
+  audioFile(): File | null;
+  audioSettings(): AudioSettings;
+  /** Feed the analysed signals for this video frame (replaces the live ones). */
+  setSignals(snap: SignalSnapshot): void;
+  /** Video time in ms for the scene engine (null = back to the real clock). */
+  setClock(ms: number | null): void;
+}
+
+/** Copy part of an AudioBuffer (seconds). */
+function sliceBuffer(b: AudioBuffer, from: number, to: number): AudioBuffer {
+  const start = Math.floor(from * b.sampleRate);
+  const length = Math.max(1, Math.floor(to * b.sampleRate) - start);
+  const out = new AudioBuffer({ length, numberOfChannels: b.numberOfChannels, sampleRate: b.sampleRate });
+  for (let c = 0; c < b.numberOfChannels; c++) out.copyToChannel(b.getChannelData(c).subarray(start, start + length), c);
+  return out;
+}
 
 export interface Exporter {
   readonly busy: boolean;
+  /** Name of the audio file loaded in the Audio menu (for synced video), or null. */
+  readonly audioFileName: string | null;
   status: string;
   run(): Promise<void>;
   cancel(): void;
@@ -49,6 +72,7 @@ export function createExporter(
   /** State with audio modulation applied (what's on screen). */
   renderState: () => AppState = () => state,
   prepare?: (ctx: FrameContext) => void,
+  sync?: SyncHooks,
 ): Exporter {
   const renderer = createFrameRenderer(gl, chain, renderState, prepare);
   let busy = false;
@@ -57,6 +81,9 @@ export function createExporter(
   const exporter: Exporter = {
     get busy() {
       return busy;
+    },
+    get audioFileName() {
+      return sync?.audioFile()?.name ?? null;
     },
     status: 'Ready',
     cancel() {
@@ -75,7 +102,7 @@ export function createExporter(
         if (s.type === 'mp4' || s.type === 'gif') {
           const scale = fit * (s.type === 'mp4' ? s.mp4Scale : s.gifScale);
           const fps = s.type === 'mp4' ? s.mp4Fps : s.gifFps;
-          const job = {
+          const job: VideoJob = {
             renderer,
             width: Math.max(2, Math.round(f.widthPx * scale)),
             height: Math.max(2, Math.round(f.heightPx * scale)),
@@ -86,11 +113,38 @@ export function createExporter(
               exporter.status = `Rendering frame ${done} / ${total}…`;
             },
             isCancelled: () => cancelled,
+            // Scene transitions / auto-play follow the video's own time.
+            onFrame: (_i, t) => sync?.setClock(t * 1000),
           };
+
+          let withSound = false;
+          if (s.audioSync) {
+            const file = sync?.audioFile();
+            if (!file) throw new Error('Load an audio file first (Audio → source: audio file), or untick “sync to audio file”.');
+            exporter.status = 'Analysing audio… 0 %';
+            const an = await analyseFile(file, sync!.audioSettings(), (p) => {
+              exporter.status = `Analysing audio… ${Math.round(p * 100)} %`;
+            }, () => cancelled);
+            const total = an.buffer.duration;
+            const from = Math.min(Math.max(0, s.syncFrom), Math.max(0, total - 0.1));
+            const to = s.syncTo > from ? Math.min(s.syncTo, total) : total;
+            // The analyser looks at the last ~85 ms; look half of that ahead so each frame is centred on its moment.
+            const lookahead = 2048 / an.buffer.sampleRate;
+            job.duration = to - from;
+            job.onFrame = (_i, t) => {
+              sync!.setClock(t * 1000);
+              sync!.setSignals(an.at(from + t + lookahead));
+            };
+            if (s.type === 'mp4' && s.withSoundtrack) {
+              job.soundtrack = sliceBuffer(an.buffer, from, to);
+              withSound = true;
+            }
+          }
+
           const bytes = s.type === 'mp4' ? await encodeMp4(job) : await encodeGif(job, s.gifColours);
           const name = fileName(state, f.label, job.width, job.height, s.type);
           download(bytes, name, MIME[s.type]);
-          exporter.status = `Saved ${name} (${mb(bytes.length)})`;
+          exporter.status = `Saved ${name} (${mb(bytes.length)})${withSound ? ' with soundtrack' : ''}`;
         } else {
           const width = Math.round(f.widthPx * fit);
           const height = Math.round(f.heightPx * fit);
@@ -122,9 +176,11 @@ export function createExporter(
           exporter.status = `Saved ${name} (${mb(bytes.length)})${note}`;
         }
       } catch (e) {
-        exporter.status = e instanceof ExportCancelled ? 'Cancelled' : `Export failed: ${(e as Error).message}`;
-        if (!(e instanceof ExportCancelled)) console.error(e);
+        const stopped = e instanceof ExportCancelled || e instanceof AnalysisCancelled;
+        exporter.status = stopped ? 'Cancelled' : `Export failed: ${(e as Error).message}`;
+        if (!stopped) console.error(e);
       } finally {
+        sync?.setClock(null);
         busy = false;
       }
     },

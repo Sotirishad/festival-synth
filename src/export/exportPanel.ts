@@ -22,6 +22,14 @@ export function addExportFolder(pane: Pane, s: ExportSettings, exporter: Exporte
   const gifScale = folder.addBinding(s, 'gifScale', { label: 'video size', options: sizeOptions });
   const colours = folder.addBinding(s, 'gifColours', { label: 'colours', min: 2, max: 256, step: 1 });
 
+  // Audio-synced video: follow the audio file loaded in the Audio menu.
+  const sync = folder.addBinding(s, 'audioSync', { label: 'sync to audio file' });
+  const fileInfo = { get value() { return exporter.audioFileName ?? 'none — load one in Audio → source: audio file'; } };
+  const fileLine = folder.addBinding(fileInfo, 'value', { label: 'audio file', readonly: true, interval: 500 });
+  const from = folder.addBinding(s, 'syncFrom', { label: 'from (s)', min: 0, max: 3600, step: 0.1 });
+  const to = folder.addBinding(s, 'syncTo', { label: 'to (s, 0 = end)', min: 0, max: 3600, step: 0.1 });
+  const sound = folder.addBinding(s, 'withSoundtrack', { label: 'include soundtrack' });
+
   const exportBtn = folder.addButton({ title: 'Export' });
   const cancelBtn = folder.addButton({ title: 'Cancel' });
   folder.addBinding(exporter, 'status', { label: 'progress', readonly: true, multiline: true, rows: 2, interval: 200 });
@@ -29,7 +37,11 @@ export function addExportFolder(pane: Pane, s: ExportSettings, exporter: Exporte
   const update = () => {
     const video = isVideo(s.type);
     quality.hidden = !(s.type === 'jpeg' || s.type === 'pdf');
-    duration.hidden = !video;
+    const synced = video && s.audioSync;
+    duration.hidden = !video || synced;
+    sync.hidden = !video;
+    fileLine.hidden = from.hidden = to.hidden = !synced;
+    sound.hidden = !synced || s.type !== 'mp4';
     mp4Fps.hidden = mp4Scale.hidden = s.type !== 'mp4';
     gifFps.hidden = gifScale.hidden = colours.hidden = s.type !== 'gif';
     exportBtn.disabled = exporter.busy;

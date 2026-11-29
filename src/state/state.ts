@@ -5,6 +5,7 @@ import { audioDefaults, type AudioSettings } from '../audio/settings';
 import { modDefaults, type ModSettings } from '../mod/types';
 import { lfoDefaults, type LfoSettings } from '../mod/lfo';
 import type { TriggerSettings } from '../mod/triggers';
+import { scenesDefaults, type SceneSettings } from '../scenes/types';
 import { breakDefaults, type BreakParams } from '../modules/break/params';
 import { exportDefaults, type ExportSettings } from '../export/settings';
 import { formatDefaults, type FormatSettings } from '../format/format';
@@ -50,6 +51,8 @@ export interface AppState {
   lfos: LfoSettings[];
   /** Triggers: beats / peaks → jumps (step a dropdown, flip a switch, burst a slider). */
   triggers: TriggerSettings[];
+  /** Saved looks + transitions, auto-play and the A/B crossfader. */
+  scenes: SceneSettings;
   /** Each module's parameters, keyed by module id. */
   modules: {
     oscA: OscillatorParams;
@@ -80,6 +83,7 @@ export const defaultState = (): AppState => ({
   mod: modDefaults(),
   lfos: lfoDefaults(),
   triggers: [],
+  scenes: scenesDefaults(),
   modules: {
     oscA: oscillatorDefaults(),
     oscB: oscillatorDefaults({

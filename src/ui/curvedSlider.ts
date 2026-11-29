@@ -59,6 +59,9 @@ export function addCurvedSlider<T extends object>(
       return toSlider(target[key]);
     },
     set v(s: number) {
+      // Only write on a real change: a panel refresh writes the same position back, and the
+      // round trip through the curve would otherwise add tiny rounding errors (10 → 10.000000000000007).
+      if (Math.abs(toSlider(target[key]) - s) < 1e-9) return;
       target[key] = toValue(Math.min(1, Math.max(lo, s)));
     },
   };

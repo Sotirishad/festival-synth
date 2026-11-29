@@ -26,29 +26,29 @@ export function shapeSignal(v: number, r: Pick<ModRoute, 'threshold' | 'curve'>)
 export interface Modulator {
   /** Current modulated value of each route's target, by route id (for the panel's live readout). */
   readonly live: Map<string, number>;
-  /** `extra` = additional offsets per slider path (trigger bursts), added like routes. */
+  /**
+   * Step 1: every route's offset per target path (slider-position units), plus `extra`
+   * (trigger bursts). Includes non-module targets such as 'scenes.crossfade'.
+   */
+  computeOffsets(state: AppState, sig: ModSources, dt: number, extra?: Map<string, number>): Map<string, number>;
+  /** Step 2: put the offsets on top of `base` (your settings, or the crossfader blend) → a copy. */
+  applyOffsets(state: AppState, base: Modules, offsets: Map<string, number>): Modules;
+  /** Both steps on your own settings. */
   apply(state: AppState, sig: ModSources, dt: number, extra?: Map<string, number>): Modules;
 }
 
 export function createModulator(): Modulator {
   const smoothed = new Map<string, number>();
   const live = new Map<string, number>();
+  let activeRoutes: ModRoute[] = [];
 
-  return {
+  const m: Modulator = {
     live,
-    apply(state, sig, dt, extra) {
+    computeOffsets(state, sig, dt, extra) {
       const { routes, master } = state.mod;
-      const active = routes.filter((r) => r.enabled && r.amount !== 0 && getTarget(r.target));
-      live.clear();
-      const hasExtra = !!extra && extra.size > 0;
-      if ((active.length === 0 || master === 0) && !hasExtra) {
-        smoothed.clear();
-        return state.modules;
-      }
-
-      // Sum every route's offset per target (in slider-position units), plus trigger bursts.
+      activeRoutes = master === 0 ? [] : routes.filter((r) => r.enabled && r.amount !== 0 && getTarget(r.target));
       const offsets = new Map<string, number>(extra ?? []);
-      for (const r of master === 0 ? [] : active) {
+      for (const r of activeRoutes) {
         const raw = shapeSignal(sig[r.source], r);
         const prev = smoothed.get(r.id) ?? raw;
         const k = r.smoothing > 0 ? 1 - Math.exp(-dt / (r.smoothing / 1000)) : 1;
@@ -56,27 +56,40 @@ export function createModulator(): Modulator {
         smoothed.set(r.id, s);
         offsets.set(r.target, (offsets.get(r.target) ?? 0) + r.amount * master * s);
       }
+      // Forget smoothing memory of routes that no longer exist.
+      for (const id of smoothed.keys()) if (!activeRoutes.some((r) => r.id === id)) smoothed.delete(id);
+      return offsets;
+    },
 
-      const base = state.modules as unknown as Record<string, Record<string, unknown>>;
+    applyOffsets(state, baseModules, offsets) {
+      live.clear();
+      if (offsets.size === 0) return baseModules;
+      const base = baseModules as unknown as Record<string, Record<string, unknown>>;
       const out: Record<string, Record<string, unknown>> = { ...base };
       const values = new Map<string, number>();
       for (const [path, off] of offsets) {
-        const t = getTarget(path)!;
-        const b = base[t.moduleId]?.[t.key];
-        if (typeof b !== 'number') continue;
+        const t = getTarget(path);
+        const b = t ? base[t.moduleId]?.[t.key] : undefined;
+        if (!t || typeof b !== 'number') {
+          if (t && path === 'scenes.crossfade') values.set(path, Math.min(1, Math.max(0, state.scenes.crossfader.value + off)));
+          continue;
+        }
         const n = Math.min(1, Math.max(0, t.toNorm(Math.min(t.max, Math.max(t.min, b))) + off));
         const v = t.fromNorm(n);
         if (out[t.moduleId] === base[t.moduleId]) out[t.moduleId] = { ...base[t.moduleId] };
         out[t.moduleId][t.key] = v;
         values.set(path, v);
       }
-      for (const r of active) {
+      for (const r of activeRoutes) {
         const v = values.get(r.target);
         if (v !== undefined) live.set(r.id, v);
       }
-      // Forget smoothing memory of routes that no longer exist.
-      for (const id of smoothed.keys()) if (!active.some((r) => r.id === id)) smoothed.delete(id);
       return out as unknown as Modules;
     },
+
+    apply(state, sig, dt, extra) {
+      return m.applyOffsets(state, state.modules, m.computeOffsets(state, sig, dt, extra));
+    },
   };
+  return m;
 }

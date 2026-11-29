@@ -17,6 +17,8 @@ import { addAudioFolder } from '../audio/audioPanel';
 import type { AudioEngine } from '../audio/engine';
 import type { Modulator } from '../mod/apply';
 import type { TriggerEngine } from '../mod/triggers';
+import { addScenesFolder } from '../scenes/scenesPanel';
+import type { SceneEngine } from '../scenes/engine';
 import { beginModule, endModule, trackFolder } from '../mod/targets';
 
 type Container = { children: unknown[] };
@@ -60,7 +62,8 @@ export function createPanel(
   modulator: Modulator,
   lfoValues: number[],
   triggerEngine: TriggerEngine,
-): void {
+  sceneEngine: () => SceneEngine,
+): { refresh(): void; rebuild(): void } {
   let pane: Pane;
   let diagram: { draw(): void; dispose(): void } | undefined;
   let audioUi: { dispose(): void } | undefined;
@@ -86,6 +89,9 @@ export function createPanel(
       state.patch.inputs = {};
       setTimeout(rebuild, 0);
     });
+
+    // Scenes: saved looks, morph transitions, auto-play, crossfader.
+    addScenesFolder(pane, state, sceneEngine(), rebuild);
 
     // One folder per module, in patch order, then the fixed output stage.
     const allParams = state.modules as unknown as Record<string, ModuleParams>;
@@ -129,4 +135,5 @@ export function createPanel(
   // On opening the program every section starts closed; open only what you need.
   // (Re-building after a re-order keeps whatever you had open.)
   collapseAll(pane! as unknown as Container);
+  return { refresh: () => pane.refresh(), rebuild };
 }

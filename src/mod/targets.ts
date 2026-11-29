@@ -56,6 +56,16 @@ export const getChoice = (path: string): ChoiceTarget | undefined => choices.get
 export const listSwitches = (): SwitchTarget[] => [...switches.values()];
 export const getSwitch = (path: string): SwitchTarget | undefined => switches.get(path);
 
+/** A slider that isn't part of a module (e.g. the scenes crossfader), linear range. */
+export function registerExtraTarget(path: string, label: string, min: number, max: number) {
+  const [moduleId, key] = path.split('.');
+  targets.set(path, {
+    path, moduleId, key, label, min, max,
+    toNorm: (v) => (v - min) / (max - min),
+    fromNorm: (n) => min + n * (max - min),
+  });
+}
+
 /** "label (Sub-folder)" when the control sits in a sub-folder of the module. */
 function fullLabel(label: string, folderTitle?: string): string {
   return folderTitle && current && folderTitle !== current.label ? `${label} (${folderTitle})` : label;

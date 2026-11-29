@@ -29,6 +29,16 @@ Inputs (later): webcam, video file, image file, **capture card (feed the real Du
 - Fixed output stage after the patch: Encoder → Glitch → Real mode.
 - A live **patch diagram** (Patch section) shows boxes and cables. "reset patch" restores the default order and inputs.
 
+## 2a. Scenes (Scenes section, after Patch)
+- Up to **8 scenes**. A scene = every module's settings + the patch (not format/export/audio/routes/LFOs/triggers).
+  Save current look (as new, or into a slot), rename, delete.
+- **Go to** = morph from the current look: length in beats or seconds (0 = cut), curve smooth / linear, start now or on
+  the next beat. Numbers glide along each slider's curve, #hex colours blend, dropdowns / switches / patch switch halfway.
+  Ends exactly on the scene's values; your sliders move (you're loading the scene).
+- **Auto-play**: every 1–16 bars → next / random scene (detected beats, or the test BPM when there's no music).
+- **Crossfader A ⟷ B**: blends two scenes without touching your sliders; `Scenes · crossfade` is a mod target
+  (routes / LFOs / trigger bursts can drive the morph). Off = exactly your own settings.
+
 ## 2b. Modulation (mod matrix — Audio menu → Modulation)
 - **Routes**: source (lows / mids / highs / level / pitch / beat) → target (**any numeric slider in any module**,
   listed as "Module · control (sub-folder)", found automatically from the panel — 122 at the time of writing).
@@ -77,6 +87,9 @@ Inputs (later): webcam, video file, image file, **capture card (feed the real Du
 - **Export** (panel section under Format): PNG (lossless, DPI in file) · JPEG (quality, DPI in file) · PDF (exact
   page size incl. bleed, TrimBox) · MP4 (H.264 via WebCodecs + mediabunny, frame-exact) · GIF (gifenc, 2–256 colours)
   — video settings: duration, fps, size 100/50/25 %; progress + cancel
+- **Audio-synced video** (MP4 / GIF): "sync to audio file" follows the file loaded in the Audio menu frame by frame
+  (offline analysis, any length, range from / to in seconds); MP4 can include that part of the track as an AAC
+  soundtrack. Routes, triggers, beat-synced LFOs and scene auto-play/morphs all follow the track.
 - Video: real-time recording (WebM) still to do
 - Seamless loop option
 

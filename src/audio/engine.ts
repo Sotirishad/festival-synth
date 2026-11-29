@@ -15,6 +15,8 @@ export interface AudioEngine {
   togglePlay(): void;
   /** Apply volume / loop / bpm changes. */
   apply(): void;
+  /** The loaded audio file (for audio-synced video export), or null. */
+  readonly file: File | null;
   /** Latest spectrum (dB per bin) and waveform, or null when nothing is running. */
   read(): { freq: Float32Array; time: Float32Array } | null;
 }
@@ -34,6 +36,7 @@ export function createAudioEngine(settings: () => AudioSettings): AudioEngine {
   audioEl.crossOrigin = 'anonymous';
   let elNode: MediaElementAudioSourceNode | null = null;
   let fileName = '';
+  let loadedFile: File | null = null;
 
   function ensure(): AudioContext {
     if (!ctx) {
@@ -75,6 +78,9 @@ export function createAudioEngine(settings: () => AudioSettings): AudioEngine {
     },
     get playing() {
       return current === 'mic' ? !!mic : current === 'test' ? !!test : current === 'file' ? !audioEl.paused : false;
+    },
+    get file() {
+      return loadedFile;
     },
     get sampleRate() {
       return ctx?.sampleRate ?? 48000;
@@ -122,6 +128,7 @@ export function createAudioEngine(settings: () => AudioSettings): AudioEngine {
       if (audioEl.src) URL.revokeObjectURL(audioEl.src);
       audioEl.src = URL.createObjectURL(file); // stays on this computer
       fileName = file.name;
+      loadedFile = file;
     },
 
     togglePlay() {

@@ -1,7 +1,9 @@
 // MP4 (H.264) and GIF, rendered frame by frame: every frame is exactly 1/fps apart,
 // so the motion is perfectly smooth no matter how fast the computer is.
 
-import { BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, canEncodeVideo } from 'mediabunny';
+import {
+  AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, canEncodeAudio, canEncodeVideo,
+} from 'mediabunny';
 import { GIFEncoder, applyPalette, quantize } from 'gifenc';
 import type { FrameRenderer } from './renderFrame';
 
@@ -15,6 +17,10 @@ export interface VideoJob {
   startTime: number;
   onProgress(done: number, total: number): void;
   isCancelled(): boolean;
+  /** Called before frame i is drawn; t = seconds since the start of the video. */
+  onFrame?(i: number, t: number): void;
+  /** MP4 only: audio to put in the file, starting with frame 1. */
+  soundtrack?: AudioBuffer;
 }
 
 export class ExportCancelled extends Error {}
@@ -26,6 +32,7 @@ function* frames(job: VideoJob) {
   const dt = 1 / job.fps;
   for (let i = 0; i < total; i++) {
     if (job.isCancelled()) throw new ExportCancelled();
+    job.onFrame?.(i, i * dt);
     const ctx = { time: job.startTime + (i + 1) * dt, dt, width: job.width, height: job.height };
     yield { i, total, pixels: job.renderer.render(ctx) };
   }
@@ -45,7 +52,21 @@ export async function encodeMp4(job: VideoJob): Promise<Uint8Array> {
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
   const source = new CanvasSource(canvas, { codec: 'avc', quality: QUALITY_HIGH });
   output.addVideoTrack(source, { frameRate: job.fps });
+
+  // Soundtrack (AAC), lined up with frame 1.
+  let audio: AudioBufferSource | null = null;
+  if (job.soundtrack) {
+    const sb = job.soundtrack;
+    const ok = await canEncodeAudio('aac', { numberOfChannels: sb.numberOfChannels, sampleRate: sb.sampleRate, quality: QUALITY_HIGH });
+    if (!ok) throw new Error('This browser can’t encode AAC audio. Untick “include soundtrack” to export the video only.');
+    audio = new AudioBufferSource({ codec: 'aac', quality: QUALITY_HIGH });
+    output.addAudioTrack(audio);
+  }
   await output.start();
+  if (audio && job.soundtrack) {
+    await audio.add(job.soundtrack);
+    audio.close();
+  }
 
   try {
     for (const f of frames(job)) {
