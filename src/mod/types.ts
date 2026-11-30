@@ -42,7 +42,7 @@ export interface ModRoute {
 }
 
 export interface ModSettings {
-  /** Scales every route together (0 = off, 2 = double). */
+  /** Scales every route together (0 = off, 2 = double, 4 = max). */
   master: number;
   routes: ModRoute[];
 }

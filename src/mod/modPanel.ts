@@ -26,7 +26,7 @@ export function addModulationFolder(
 ): void {
   const mod = state.mod;
   const folder = parent.addFolder({ title: `Modulation (audio → controls) · ${mod.routes.length}` });
-  folder.addBinding(mod, 'master', { label: 'mod amount', min: 0, max: 2 });
+  folder.addBinding(mod, 'master', { label: 'mod amount', min: 0, max: 4 });
 
   const later = () => setTimeout(rebuild, 0); // rebuild the panel after this click finishes
   folder.addButton({ title: '+ add route' }).on('click', () => {

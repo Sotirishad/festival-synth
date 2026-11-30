@@ -6,6 +6,12 @@ export type AudioSource = 'off' | 'mic' | 'file' | 'test' | 'video';
 
 export interface AudioSettings {
   source: AudioSource;
+  /** Boosts every band at once (×0.25 … ×4), on top of each band's own gain. */
+  sensitivity: number;
+  /** On: each band learns the music's recent quiet point and peak and swings 0–1 between them. Off: fixed −60…0 dB. */
+  autoRange: boolean;
+  /** Auto-range: how many seconds it takes to adapt to louder / quieter music. */
+  adaptTime: number;
   /** Where lows end / highs start, in Hz. */
   lowMid: number;
   midHigh: number;
@@ -27,6 +33,9 @@ export interface AudioSettings {
 
 export const audioDefaults = (): AudioSettings => ({
   source: 'off',
+  sensitivity: 1,
+  autoRange: true,
+  adaptTime: 4,
   lowMid: 250,
   midHigh: 4000,
   lowsGain: 1, lowsAttack: 10, lowsRelease: 250,

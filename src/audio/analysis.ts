@@ -41,6 +41,32 @@ export function dominantHz(freqDb: Float32Array, sampleRate: number): number {
 /** dB value → 0–1 using a floor and a range. */
 const norm = (db: number, floor: number, range: number) => (Number.isFinite(db) ? Math.min(1, Math.max(0, (db - floor) / range)) : 0);
 
+/**
+ * Auto-range: one band learns how loud the music is right now — its recent quiet point and loud peak
+ * (both drift towards the sound over `adaptTime`), and maps the sound between them, so every hit swings
+ * close to the full 0–1 for quiet and loud music alike. The window is never narrower than 12 dB (a steady
+ * hum sits at ½ and doesn't turn into flicker), and anything at or under −60 dB is silence (0).
+ */
+function createRange() {
+  let lo = NaN;
+  let hi = NaN;
+  return (db: number, dt: number, adaptTime: number): number => {
+    if (!Number.isFinite(db) || db <= -60) {
+      if (Number.isFinite(hi)) hi -= (hi + 60) * (1 - Math.exp(-dt / Math.max(0.1, adaptTime))); // forget the peak in silence
+      return 0;
+    }
+    if (!Number.isFinite(lo)) lo = hi = db;
+    const k = 1 - Math.exp(-dt / Math.max(0.1, adaptTime));
+    hi = db > hi ? db : hi + (db - hi) * k; // jumps up to a new peak, slowly falls back
+    lo = db < lo ? db : lo + (db - lo) * k; // drops to a new quiet point, slowly rises back
+    // A window narrower than 12 dB is widened around its middle, so a steady sound sits at ½, not at 1.
+    const pad = Math.max(0, 12 - (hi - lo)) / 2;
+    const top = hi + pad;
+    const bottom = lo - pad;
+    return Math.min(1, Math.max(0, (db - bottom) / (top - bottom)));
+  };
+}
+
 /** One-pole envelope: rises with `attack` ms, falls with `release` ms. */
 function follow(prev: number, target: number, dt: number, attackMs: number, releaseMs: number): number {
   const tau = (target > prev ? attackMs : releaseMs) / 1000;
@@ -54,6 +80,7 @@ export function createAnalysis() {
   let lastBeat = -Infinity;
   let prevLow = 0;
   let clock = 0;
+  const range = { lows: createRange(), mids: createRange(), highs: createRange(), level: createRange() };
 
   return {
     /** Update `out` from the latest data (null = silence). dt in seconds (real time). */
@@ -74,11 +101,17 @@ export function createAnalysis() {
       const db = time ? rmsDb(time) : -Infinity;
       const hz = freqDb ? dominantHz(freqDb, sampleRate) : 0;
 
-      // Band loudness → 0–1 (−60 dB … 0 dB of summed spectrum power), times gain, then smoothed.
-      out.lows = follow(out.lows, Math.min(1, norm(lowDb, -60, 60) * s.lowsGain), dt, s.lowsAttack, s.lowsRelease);
-      out.mids = follow(out.mids, Math.min(1, norm(midDb, -60, 60) * s.midsGain), dt, s.midsAttack, s.midsRelease);
-      out.highs = follow(out.highs, Math.min(1, norm(highDb, -60, 60) * s.highsGain), dt, s.highsAttack, s.highsRelease);
-      out.level = follow(out.level, Math.min(1, norm(db, -60, 60) * s.levelGain), dt, s.levelAttack, s.levelRelease);
+      // Band loudness → 0–1: auto-range (recent quiet point … peak) or fixed (−60 dB … 0 dB),
+      // times sensitivity and the band's gain, then smoothed by attack / release.
+      const sens = s.sensitivity ?? 1;
+      const to01 = (key: keyof typeof range, v: number, gain: number) => {
+        const x = range[key](v, dt, s.adaptTime ?? 4); // always runs, so switching auto-range on is instant
+        return Math.min(1, (s.autoRange === false ? norm(v, -60, 60) : x) * gain * sens);
+      };
+      out.lows = follow(out.lows, to01('lows', lowDb, s.lowsGain), dt, s.lowsAttack, s.lowsRelease);
+      out.mids = follow(out.mids, to01('mids', midDb, s.midsGain), dt, s.midsAttack, s.midsRelease);
+      out.highs = follow(out.highs, to01('highs', highDb, s.highsGain), dt, s.highsAttack, s.highsRelease);
+      out.level = follow(out.level, to01('level', db, s.levelGain), dt, s.levelAttack, s.levelRelease);
       out.db = db;
       if (hz > 0) {
         out.hz = hz;

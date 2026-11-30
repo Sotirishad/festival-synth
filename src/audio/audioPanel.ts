@@ -38,6 +38,7 @@ export function addAudioFolder(
   const sourceBinding = folder.addBinding(s, 'source', {
     options: { off: 'off', microphone: 'mic', 'audio file': 'file', 'test signal': 'test', 'video sound (Media A)': 'video' },
   });
+  addCurvedSlider(folder, s, 'sensitivity', { curve: 'log', min: 0.25, max: 4, label: 'sensitivity' });
   const loadBtn = folder.addButton({ title: 'load audio file…' });
   const playBtn = folder.addButton({ title: 'play / pause' });
   const volume = folder.addBinding(s, 'volume', { min: 0, max: 1 });
@@ -53,6 +54,10 @@ export function addAudioFolder(
   const bands = folder.addFolder({ title: 'Bands (crossovers)', expanded: false });
   addCurvedSlider(bands, s, 'lowMid', { curve: 'log', min: 40, max: 1000, label: 'low / mid Hz' });
   addCurvedSlider(bands, s, 'midHigh', { curve: 'log', min: 1000, max: 12000, label: 'mid / high Hz' });
+  bands.addBinding(s, 'autoRange', { label: 'auto-range' });
+  const adapt = bands.addBinding(s, 'adaptTime', { label: 'adapt time s', min: 1, max: 15 });
+  bands.on('change', () => (adapt.hidden = !s.autoRange));
+  adapt.hidden = !s.autoRange;
 
   for (const [key, title] of [['lows', 'Lows'], ['mids', 'Mids'], ['highs', 'Highs'], ['level', 'Level']] as const) {
     const f = folder.addFolder({ title, expanded: false });
