@@ -20,6 +20,8 @@ export interface AudioSettings {
   bpm: number;
   /** Monitor volume for files / test signal (the mic is never played back). */
   volume: number;
+  /** Silence the speakers only — analysis and modulation keep working. */
+  mute: boolean;
   loop: boolean;
 }
 
@@ -34,5 +36,6 @@ export const audioDefaults = (): AudioSettings => ({
   beatSensitivity: 0.5,
   bpm: 120,
   volume: 0.8,
+  mute: false,
   loop: true,
 });

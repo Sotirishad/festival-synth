@@ -8,6 +8,7 @@ import { addCurvedSlider } from '../ui/curvedSlider';
 import { addResetButton } from '../ui/resetButton';
 import type { AudioEngine } from './engine';
 import { createMeters } from './meters';
+import { createTransport } from './transport';
 import { audioDefaults, type AudioSettings } from './settings';
 import { signals } from './signals';
 import type { AppState } from '../state/state';
@@ -39,14 +40,15 @@ export function addAudioFolder(
   });
   const loadBtn = folder.addButton({ title: 'load audio file…' });
   const playBtn = folder.addButton({ title: 'play / pause' });
-  const loop = folder.addBinding(s, 'loop');
   const volume = folder.addBinding(s, 'volume', { min: 0, max: 1 });
+  const mute = folder.addBinding(s, 'mute', { label: 'mute speakers' });
   const bpm = folder.addBinding(s, 'bpm', { label: 'test BPM', min: 40, max: 220, step: 1 });
   const statusBinding = folder.addBinding(engine, 'status', { label: 'status', readonly: true, multiline: true, rows: 2, interval: 250 });
 
   const meterHost = document.createElement('div');
   meterHost.className = 'audio-meters-wrap';
   const meters = createMeters(meterHost, signals, () => s);
+  const playback = createTransport(engine, s); // time bar + loop button (audio files)
 
   const bands = folder.addFolder({ title: 'Bands (crossovers)', expanded: false });
   addCurvedSlider(bands, s, 'lowMid', { curve: 'log', min: 40, max: 1000, label: 'low / mid Hz' });
@@ -72,13 +74,14 @@ export function addAudioFolder(
   // Meters go right under the status line. Inserted only after every row exists, because
   // Tweakpane places new rows by position and would otherwise push the meters to the end.
   statusBinding.element.after(meterHost);
+  playBtn.element.after(playback.element);
 
   const update = () => {
     const transport = s.source === 'file' || s.source === 'test';
     loadBtn.hidden = s.source !== 'file';
     playBtn.hidden = !transport;
-    loop.hidden = s.source !== 'file';
-    volume.hidden = !transport && s.source !== 'video';
+    playback.hidden = s.source !== 'file';
+    volume.hidden = mute.hidden = !transport && s.source !== 'video';
     bpm.hidden = s.source !== 'test';
   };
   update();
@@ -110,5 +113,10 @@ export function addAudioFolder(
     use: (files) => useFile(files[0]),
   });
 
-  return { dispose: () => meters.dispose() };
+  return {
+    dispose: () => {
+      meters.dispose();
+      playback.dispose();
+    },
+  };
 }

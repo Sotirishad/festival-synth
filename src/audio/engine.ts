@@ -21,6 +21,11 @@ export interface AudioEngine {
   readonly file: File | null;
   /** Media A's clip changed (null = none). Its sound is used when the source is 'video'. */
   setVideo(el: HTMLVideoElement | null, file: File | null, hasAudio: boolean): void;
+  /** The loaded audio file's playhead and length in seconds (NaN length = nothing loaded yet). */
+  readonly position: number;
+  readonly duration: number;
+  /** Jump the audio file to this moment (seconds), playing or paused. */
+  seek(seconds: number): void;
   /** Latest spectrum (dB per bin) and waveform, or null when nothing is running. */
   read(): { freq: Float32Array; time: Float32Array } | null;
 }
@@ -48,8 +53,10 @@ export function createAudioEngine(settings: () => AudioSettings): AudioEngine {
   let wantFilePlay = false; // the file should be playing, but the browser blocked play()
 
   const BLOCKED = 'Sound is blocked by the browser until you interact — click anywhere on the page to start it';
+  /** The context isn't running: 'suspended' (no click yet) or Safari's 'interrupted' (call, screen lock). */
+  const held = () => !!ctx && (ctx.state as string) !== 'running' && (ctx.state as string) !== 'closed';
   /** The browser is holding the sound back (no click / key press on the page yet). */
-  const blocked = () => (!!ctx && ctx.state === 'suspended') || wantFilePlay;
+  const blocked = () => held() || wantFilePlay;
 
   /** Start the file; if the browser refuses (no click yet), remember it and retry on the next click. */
   function playFile() {
@@ -61,12 +68,15 @@ export function createAudioEngine(settings: () => AudioSettings): AudioEngine {
     );
   }
 
-  // First click / key press anywhere: let the sound out (resume the AudioContext, retry a blocked file).
+  // Any click / tap / key press anywhere: let the sound out (resume the AudioContext, retry a blocked file).
+  // Safari only counts some events as "the user wants sound" (click, mouseup, pointerup, keyup, touchend;
+  // on iPhone / iPad not pointerdown), so all of them are listened to — whichever the browser accepts wins.
   const unlock = () => {
-    if (ctx && ctx.state === 'suspended') void ctx.resume();
+    if (held()) void ctx!.resume().catch(() => {});
     if (wantFilePlay && current === 'file') playFile();
   };
-  for (const type of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(type, unlock, { capture: true });
+  const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'keydown', 'keyup', 'touchend'];
+  for (const type of UNLOCK_EVENTS) window.addEventListener(type, unlock, { capture: true, passive: true });
 
   function disconnectVideo() {
     videoNode?.disconnect();
@@ -95,8 +105,13 @@ export function createAudioEngine(settings: () => AudioSettings): AudioEngine {
       time = new Float32Array(analyser.fftSize);
       monitor = ctx.createGain();
       monitor.connect(ctx.destination);
+      // Some Safari versions only process nodes that lead to the speakers. The analyser goes there through a
+      // silent gain (0), so it always analyses but adds no sound (the mic is still never heard).
+      const silent = ctx.createGain();
+      silent.gain.value = 0;
+      analyser.connect(silent).connect(ctx.destination);
     }
-    if (ctx.state === 'suspended') void ctx.resume().catch(() => {}); // stays suspended without a click: see unlock()
+    if (held()) void ctx.resume().catch(() => {}); // stays held without a click: see unlock()
     return ctx;
   }
 
@@ -212,9 +227,21 @@ export function createAudioEngine(settings: () => AudioSettings): AudioEngine {
       }
     },
 
+    get position() {
+      return audioEl.currentTime;
+    },
+    get duration() {
+      return fileName ? audioEl.duration : NaN;
+    },
+    seek(seconds) {
+      const d = audioEl.duration;
+      if (!fileName || !Number.isFinite(d)) return;
+      audioEl.currentTime = Math.min(Math.max(seconds, 0), d);
+    },
+
     apply() {
       const s = settings();
-      if (monitor) monitor.gain.value = s.volume;
+      if (monitor) monitor.gain.value = s.mute ? 0 : s.volume; // only what you hear: analysis is untouched
       audioEl.loop = s.loop;
       test?.setBpm(s.bpm);
     },

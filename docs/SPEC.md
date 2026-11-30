@@ -65,8 +65,9 @@ Inputs: image files (Media A, Phase 3 · 1) · MP4 video (Media A, Phase 3 · 2)
 ## 3. Audio reactivity (Audio menu, bottom of the panel)
 - Input: **off / microphone / audio file / test signal / video sound (Media A)**. Video sound = the sound of the MP4
   clip on show in Media A, from the same player as the picture (play / freeze / speed / cue in Media A move it too). Load button or drag & drop a file onto the window
-  (mp3, wav, m4a, aac, ogg, flac; it stays on this computer). Play/pause, loop and volume for files and the
-  test signal. The mic is analysed only, never played back. Test signal = kick / hats / sweep at an adjustable BPM.
+  (mp3, wav, m4a, aac, ogg, flac; it stays on this computer). Play/pause and volume (+ mute speakers) for files and the
+  test signal. Audio files also get a **time bar** (click / drag to jump, shows where / how long) and a
+  **loop: on / off** button. The mic is analysed only, never played back. Test signal = kick / hats / sweep at an adjustable BPM.
 - Analysis (about 60× per second, own clock): **lows / mids / highs** (crossovers 40–1000 Hz and 1–12 kHz),
   level in **dB**, **dominant frequency** (Hz), **beat** + BPM estimate.
 - Each band (+ level) has gain, attack, release, so motion feels smooth, not jittery. Beat has a sensitivity control.

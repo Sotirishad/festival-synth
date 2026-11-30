@@ -34,3 +34,33 @@ html, body { margin: 0; height: 100%; background: #1c1c1e; overflow: hidden; }
 /* Audio meters inside the panel. */
 .audio-meters-wrap { padding: 4px 4px 2px; }
 .audio-meters { display: block; width: 100%; height: auto; border-radius: 3px; }
+
+/* Audio file playback row: time bar + loop button. */
+.audio-transport {
+  display: flex; align-items: center; gap: 6px; padding: 2px 4px 4px;
+  font: 11px/1 var(--tp-base-font-family, ui-monospace, Menlo, monospace);
+  color: var(--tp-label-foreground-color, #bbb);
+}
+.audio-transport[hidden] { display: none; }
+.audio-time { min-width: 30px; text-align: center; font-variant-numeric: tabular-nums; }
+.audio-transport input[type='range'] {
+  flex: 1; min-width: 0; height: 16px; margin: 0; cursor: pointer;
+  appearance: none; -webkit-appearance: none; background: transparent;
+}
+.audio-transport input[type='range']:disabled { cursor: default; opacity: 0.4; }
+.audio-transport input[type='range']::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(to right, #ddd var(--fill, 0%), rgba(255, 255, 255, 0.15) var(--fill, 0%));
+}
+.audio-transport input[type='range']::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.15); }
+.audio-transport input[type='range']::-moz-range-progress { height: 4px; border-radius: 2px; background: #ddd; }
+.audio-transport input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 10px; height: 10px; margin-top: -3px; border-radius: 50%; background: #fff;
+}
+.audio-transport input[type='range']::-moz-range-thumb { width: 10px; height: 10px; border: 0; border-radius: 50%; background: #fff; }
+.audio-transport button {
+  flex: none; padding: 3px 7px; border: 0; border-radius: 2px; cursor: pointer;
+  font: inherit; color: inherit; background: rgba(255, 255, 255, 0.08);
+}
+.audio-transport button:hover { background: rgba(255, 255, 255, 0.15); }
+.audio-transport button.on { color: #111; background: #ddd; }
