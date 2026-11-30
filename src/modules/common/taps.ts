@@ -3,6 +3,7 @@
 
 export const TAP_SOURCES = {
   mediaA: 'Media A',
+  mediaB: 'Media B',
   oscA: 'Oscillator A',
   oscB: 'Oscillator B',
   shapeA: 'Shape A',

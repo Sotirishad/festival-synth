@@ -24,8 +24,8 @@ import type { TapId } from '../modules/common/taps';
 /** What plugs into a module's input jack: the previous module, nothing, or an earlier module (tap). */
 export type PatchInput = 'chain' | 'black' | TapId;
 
-/** Default chain order (the patchable modules; Encoder, Break, Glitch, Real mode always follow). Media A first, so every module can use the picture.. */
-export const DEFAULT_ORDER: TapId[] = ['mediaA', 'oscA', 'oscB', 'shapeA', 'shapeB', 'stairs', 'ribbons', 'colorMix', 'keyer'];
+/** Default chain order (the patchable modules; Encoder, Break, Glitch, Real mode always follow). Media A and B first, so every module can use the pictures.. */
+export const DEFAULT_ORDER: TapId[] = ['mediaA', 'mediaB', 'oscA', 'oscB', 'shapeA', 'shapeB', 'stairs', 'ribbons', 'colorMix', 'keyer'];
 
 export interface AppState {
   /** Artwork size: preset, orientation, DPI/PPI, bleed. */
@@ -58,6 +58,8 @@ export interface AppState {
   modules: {
     /** Your own picture (JPEG / PNG / SVG); the file itself is never stored. */
     mediaA: MediaParams;
+    /** Second media slot; by default it sits on top of Media A (outside = transparent). */
+    mediaB: MediaParams;
     oscA: OscillatorParams;
     oscB: OscillatorParams;
     shapeA: ShapeParams;
@@ -89,6 +91,7 @@ export const defaultState = (): AppState => ({
   scenes: scenesDefaults(),
   modules: {
     mediaA: mediaDefaults(),
+    mediaB: mediaDefaults({ outside: 'transparent' }),
     oscA: oscillatorDefaults(),
     oscB: oscillatorDefaults({
       enabled: false,

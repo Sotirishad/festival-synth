@@ -13,9 +13,7 @@ import { createRibbons } from './modules/ribbons/module';
 import { createColorMix } from './modules/colorMix/module';
 import { createKeyer } from './modules/keyer/module';
 import { createRealMode } from './modules/realMode/module';
-import { createMedia } from './modules/media/module';
-import { createMediaSource } from './modules/media/source';
-import { mediaBox } from './modules/media/params';
+import { createMediaSlots } from './modules/media/slots';
 import { state } from './state/state';
 import { createPanel } from './ui/panel';
 import { createFpsCounter } from './ui/fps';
@@ -50,11 +48,10 @@ const renderState = (): AppState => ({ ...state, modules: renderModules, patch: 
 const gpuMax = Math.min(8192, gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
 
 const oscPair = createOscillatorPair(gl, () => renderModules);
-// Media A's clip sound feeds the Audio menu's "video sound" source.
-const mediaSourceA = createMediaSource(gl, gpuMax, (clip, file) => audio.setVideo(clip?.element ?? null, file, clip?.hasAudio ?? false));
-const mediaA = createMedia(gl, 'mediaA', 'Media A', mediaSourceA);
+// Media A / B: your pictures and clips (sets of up to 16). Media A's clip sound feeds "video sound".
+const media = createMediaSlots(gl, gpuMax, () => audio, () => panel?.rebuild());
 const chain = createChain(gl, [
-  mediaA,
+  ...media.modules,
   ...oscPair.modules,
   createShape(gl, 'shapeA', 'Shape A', oscPair),
   createShape(gl, 'shapeB', 'Shape B', oscPair),
@@ -97,21 +94,15 @@ const exporter = createExporter(
       }
     },
     // SVG pictures: draw them sharp at the export size before the first frame.
-    beforeRender: (w, h) => {
-      const p = renderModules.mediaA;
-      const box = mediaBox(p.fit, mediaSourceA.aspect, w / h);
-      return mediaSourceA.ensure(Math.max(box[0], box[1]) * h * p.scale);
-    },
+    beforeRender: (w, h) => media.beforeRender(renderModules, w, h),
     // MP4 clips: start at their start point, then decode the exact clip frame for every video frame.
-    beginVideo: () => mediaSourceA.clip?.beginExport(),
-    beforeFrame: async (dt, syncTime) => {
-      const clip = mediaSourceA.clip;
-      if (!clip || !renderModules.mediaA.enabled) return;
-      // Synced to the clip's own sound: the picture is locked to the soundtrack.
-      if (syncTime !== null && state.audio.source === 'video') await clip.exportFrameAt(syncTime);
-      else await clip.exportFrame(dt, renderModules.mediaA);
+    beginVideo: () => media.beginVideo(),
+    beforeFrame: (dt, syncTime) => {
+      // Synced to Media A's clip sound: that clip's picture is locked to the soundtrack.
+      const file = state.audio.source === 'video' ? audio.file : null;
+      return media.beforeFrame(renderModules, dt, syncTime !== null && file ? { file, time: syncTime } : null);
     },
-    afterRender: () => mediaSourceA.clip?.endExport(),
+    afterRender: () => media.afterRender(),
   },
 );
 const audio = createAudioEngine(() => state.audio);
@@ -183,7 +174,7 @@ function frame(now: number) {
   sceneEngine.update(realDt, signals.beatCount);
   updateModulation(dt, realDt);
   // MP4 clip: play / speed / start–end loop, new frames to the GPU.
-  mediaSourceA.tick(renderModules.mediaA, state.output.paused);
+  media.tick(renderModules, state.output.paused);
 
   layout.apply(resolveFormat(state.format, gpuMax));
   resizeCanvas(canvas, state.output.renderScale);
@@ -202,4 +193,4 @@ requestAnimationFrame(frame);
 
 // Dev only: lets us inspect/tweak the state from the browser console (window.synth.state),
 // and reset the oscillator drift for repeatable test pictures.
-if (import.meta.env.DEV) (window as unknown as { synth: unknown }).synth = { state, resetClocks: () => oscPair.reset(), audio: { engine: audio, signals }, modulator, renderState, lfos: lfoEngine, triggers: triggerEngine, targets: modTargets, makeTrigger, makeRoute, scenes: () => sceneEngine, media: { a: mediaA, sourceA: mediaSourceA } };
+if (import.meta.env.DEV) (window as unknown as { synth: unknown }).synth = { state, resetClocks: () => oscPair.reset(), audio: { engine: audio, signals }, modulator, renderState, lfos: lfoEngine, triggers: triggerEngine, targets: modTargets, makeTrigger, makeRoute, scenes: () => sceneEngine, media: { a: media.modules[0], b: media.modules[1], sourceA: media.sourceA, sourceB: media.sourceB } };

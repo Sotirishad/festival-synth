@@ -1,217 +1,180 @@
-// A picture or clip file (JPEG / PNG / SVG / MP4) → a GPU texture. Everything stays on this computer.
-// MP4 clips are handled by video.ts (live player + frame-exact export decoding).
-// JPEG / PNG are decoded once (reduced to the GPU limit if huge). SVG is re-drawn at the size
-// it's being rendered at, so it stays sharp from the preview up to 8K / print exports.
+// A media slot's **set**: up to 16 loaded files (pictures and / or clips), all pre-loaded so switching
+// is instant, even on every beat. The `item` setting picks which one is on show.
+// A clip that comes on screen starts at its start point (live and in export), like a cut.
 
 import type { MediaParams } from './params';
-import { uploadTexture } from './upload';
-import { createVideoClip, type VideoClip } from './video';
+import { createMediaItem, mediaKind, type MediaItem } from './item';
+import type { VideoClip } from './video';
 
-export const MEDIA_ACCEPT = '.jpg,.jpeg,.png,.svg,.mp4,image/jpeg,image/png,image/svg+xml,video/mp4';
-const EMPTY = 'nothing loaded — load a JPEG, PNG, SVG or MP4 (or drop one on the window)';
+export { MEDIA_ACCEPT, mediaKind } from './item';
 
-export type MediaKind = 'raster' | 'svg' | 'video';
-
-/** JPEG / PNG / SVG / MP4 only (no PDF, by design). Returns null for anything else. */
-export function mediaKind(f: File): MediaKind | null {
-  if (f.type === 'video/mp4' || /\.mp4$/i.test(f.name)) return 'video';
-  if (f.type === 'image/svg+xml' || /\.svg$/i.test(f.name)) return 'svg';
-  if (/^image\/(jpeg|png)$/.test(f.type) || /\.(jpe?g|png)$/i.test(f.name)) return 'raster';
-  return null;
-}
+export const MAX_ITEMS = 16;
+const EMPTY = 'nothing loaded — load JPEG, PNG, SVG or MP4 files (or drop them on the window)';
 
 export interface MediaSource {
-  /** The picture on the GPU, or null when nothing is loaded. */
+  /** The item on show (null = empty set). */
   readonly texture: WebGLTexture | null;
-  /** Width / height of the picture. */
   readonly aspect: number;
-  /** "logo.svg · SVG 1200 × 800 (drawn at 2400 px)" etc. */
+  /** "item 2 / 5 · photo.jpg · JPEG 3000 × 2000" (+ any message from the last load). */
   readonly status: string;
-  load(f: File): Promise<void>;
-  clear(): void;
-  /** SVG: ask for a sharper / smaller drawing when the needed size changed a lot (preview, non-blocking). */
-  want(longestPx: number): void;
-  /** SVG: draw at this size and wait for it (before an export). */
-  ensure(longestPx: number): Promise<void>;
-  /** The loaded MP4 clip, or null. */
   readonly clip: VideoClip | null;
-  /** Live: keep the clip playing as the settings say (no-op for pictures). */
+  readonly count: number;
+  /** File names, in order. */
+  readonly names: string[];
+  /** Load files: replace the set, or add to its end. Returns a message for the user. */
+  load(files: File[], add: boolean): Promise<string>;
+  /** Remove the item on show. */
+  removeActive(): void;
+  clear(): void;
+  want(longestPx: number): void;
+  ensure(longestPx: number): Promise<void>;
+  /** Live: show the item `p.item`, play its clip as the settings say. */
   tick(p: MediaParams, paused: boolean): void;
+  /** Video export (see exporter hooks). `lockedTime` returns a clip time to lock to, or null. */
+  beginExport(): void;
+  exportFrame(dt: number, p: MediaParams, lockedTime: (file: File) => number | null): Promise<void>;
+  endExport(): void;
 }
-
-/** Pixel budget for one SVG drawing (≈ 8192 × 4096). */
-const MAX_PIXELS = 32 * 1024 * 1024;
 
 export function createMediaSource(
   gl: WebGL2RenderingContext,
   gpuMax: number,
-  /** Called when the clip changes (null = no clip), e.g. so the audio engine can use its sound. */
+  /** Called when the clip on show changes (null = none), e.g. so the audio engine can use its sound. */
   onClipChange: (clip: VideoClip | null, file: File | null) => void = () => {},
 ): MediaSource {
-  let texture: WebGLTexture | null = null;
-  let aspect = 1;
-  let status = EMPTY;
-  let clip: VideoClip | null = null;
-  let svgImg: HTMLImageElement | null = null;
-  let svgUrl: string | null = null;
-  let svgSize = 0; // longest side the SVG is currently drawn at
-  let drawing: Promise<void> | null = null;
-  let token = 0; // bumps on every load / clear, so late drawings of an old file are dropped
-  let baseStatus = '';
+  let items: MediaItem[] = [];
+  let active: MediaItem | null = null;
+  let note = ''; // message from the last load (errors, limits)
+  let token = 0;
+  let exporting = false;
+  let pendingRestart = false; // export: the clip on show has to start from its start point
 
-  function upload(src: TexImageSource) {
-    if (!texture) texture = gl.createTexture()!;
-    uploadTexture(gl, texture, src);
+  const indexFor = (p: MediaParams) => Math.min(items.length - 1, Math.max(0, Math.round(p.item) - 1));
+
+  /** Put item i on show. A clip coming on starts at its start point. */
+  function show(i: number, p: MediaParams | null) {
+    const next = items[i] ?? null;
+    if (next === active) return;
+    const prevClip = active?.clip ?? null;
+    prevClip?.element.pause();
+    active = next;
+    if (active?.clip) {
+      if (exporting) pendingRestart = true;
+      else if (p) active.clip.restart(p);
+    }
+    if (prevClip || active?.clip) onClipChange(active?.clip ?? null, active?.clip ? active.file : null);
   }
 
-  function dropClip() {
-    if (!clip) return;
-    onClipChange(null, null);
-    clip.dispose();
-    clip = null;
-  }
-
-  function dropSvg() {
-    if (svgUrl) URL.revokeObjectURL(svgUrl);
-    svgUrl = null;
-    svgImg = null;
-    svgSize = 0;
-  }
-
-  /** Size steps of ×√2, so small changes (e.g. sound moving the scale) don't redraw every frame. */
-  function bucket(px: number): number {
-    const max = Math.min(gpuMax, Math.sqrt(MAX_PIXELS * Math.max(aspect, 1 / aspect)));
-    const b = Math.pow(Math.SQRT2, Math.ceil(Math.log(Math.max(64, px)) / Math.log(Math.SQRT2)));
-    return Math.round(Math.min(max, b));
-  }
-
-  function drawSvg(longest: number): Promise<void> {
-    const img = svgImg!;
-    const my = token;
-    const w = Math.max(1, Math.round(aspect >= 1 ? longest : longest * aspect));
-    const h = Math.max(1, Math.round(aspect >= 1 ? longest / aspect : longest));
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    canvas.getContext('2d')!.drawImage(img, 0, 0, w, h);
-    return Promise.resolve().then(() => {
-      if (my !== token) return;
-      upload(canvas);
-      svgSize = longest;
-      status = `${baseStatus} (drawn at ${w} × ${h})`;
-    });
-  }
-
-  /** The SVG's own size: width/height attributes, else its viewBox, else 1000 × 1000. */
-  async function svgAspect(f: File, img: HTMLImageElement): Promise<number> {
-    if (img.naturalWidth > 0 && img.naturalHeight > 0) return img.naturalWidth / img.naturalHeight;
-    const vb = /viewBox\s*=\s*["']\s*[-\d.e]+[\s,]+[-\d.e]+[\s,]+([\d.e]+)[\s,]+([\d.e]+)/i.exec(await f.text());
-    return vb && +vb[1] > 0 && +vb[2] > 0 ? +vb[1] / +vb[2] : 1;
+  function replaceAll(next: MediaItem[]) {
+    const old = items;
+    items = next;
+    active = null;
+    if (old.some((it) => it.clip)) onClipChange(null, null);
+    old.forEach((it) => it.dispose());
+    show(0, null);
   }
 
   const source: MediaSource = {
     get texture() {
-      return texture;
+      return active?.texture ?? null;
     },
     get aspect() {
-      return aspect;
+      return active?.aspect ?? 1;
     },
     get status() {
-      return status;
+      const s = active ? `item ${items.indexOf(active) + 1} / ${items.length} · ${active.status}` : EMPTY;
+      return note ? `${s}\n${note}` : s;
+    },
+    get clip() {
+      return active?.clip ?? null;
+    },
+    get count() {
+      return items.length;
+    },
+    get names() {
+      return items.map((it) => it.file.name);
     },
 
-    async load(f) {
-      const kind = mediaKind(f);
-      if (!kind) {
-        status = `not loaded: “${f.name}” — Media takes JPEG, PNG, SVG or MP4 only`;
-        return;
-      }
+    async load(files, add) {
       const my = ++token;
-      status = `loading ${f.name}…`;
-      try {
-        if (kind === 'video') {
-          if (!texture) texture = gl.createTexture()!;
-          const c = await createVideoClip(gl, f, texture, gpuMax);
-          if (my !== token) return c.dispose();
-          dropSvg();
-          dropClip();
-          clip = c;
-          onClipChange(c, f);
-          aspect = c.aspect;
-          status = `${f.name} · MP4 ${c.info}${c.hasAudio ? ' · with sound' : ' · no sound'}`;
-        } else if (kind === 'raster') {
-          let bmp = await createImageBitmap(f, { premultiplyAlpha: 'none' });
-          const { width, height } = bmp;
-          const fit = Math.min(1, gpuMax / Math.max(width, height));
-          if (fit < 1) {
-            // Bigger than the GPU can hold: decode again at the largest size that fits.
-            bmp.close();
-            bmp = await createImageBitmap(f, {
-              resizeWidth: Math.round(width * fit),
-              resizeHeight: Math.round(height * fit),
-              resizeQuality: 'high',
-              premultiplyAlpha: 'none',
-            });
+      const room = MAX_ITEMS - (add ? items.length : 0);
+      const usable = files.filter((f) => mediaKind(f));
+      const problems: string[] = files.filter((f) => !mediaKind(f)).map((f) => `“${f.name}” isn't JPEG / PNG / SVG / MP4`);
+      if (usable.length > room) problems.push(`only ${MAX_ITEMS} files per set — ${usable.length - room} left out`);
+      const loaded: MediaItem[] = [];
+      for (const f of usable.slice(0, Math.max(0, room))) {
+        note = `loading ${f.name}… (${loaded.length + 1} / ${Math.min(usable.length, room)})`;
+        try {
+          const it = await createMediaItem(gl, gpuMax, f);
+          if (my !== token) {
+            it.dispose();
+            loaded.forEach((x) => x.dispose());
+            return '';
           }
-          if (my !== token) return bmp.close();
-          dropSvg();
-          dropClip();
-          aspect = width / height;
-          upload(bmp);
-          bmp.close();
-          const type = /png/i.test(f.type) || /\.png$/i.test(f.name) ? 'PNG' : 'JPEG';
-          status = `${f.name} · ${type} ${width} × ${height}${fit < 1 ? ` (reduced to ${Math.round(width * fit)} × ${Math.round(height * fit)}, GPU limit)` : ''}`;
-        } else {
-          const url = URL.createObjectURL(f);
-          const img = new Image();
-          img.src = url;
-          await img.decode();
-          const a = await svgAspect(f, img);
-          if (my !== token) return URL.revokeObjectURL(url);
-          dropSvg();
-          dropClip();
-          svgUrl = url;
-          svgImg = img;
-          aspect = a;
-          baseStatus = `${f.name} · SVG ${a >= 1 ? '' : 'portrait '}${a.toFixed(2)} : 1`;
-          await drawSvg(bucket(1024));
+          loaded.push(it);
+        } catch (e) {
+          problems.push(`could not read “${f.name}” (${(e as Error).message})`);
         }
-      } catch (e) {
-        if (my === token) status = `could not read “${f.name}” (${(e as Error).message})`;
       }
+      if (add) {
+        items = [...items, ...loaded];
+        if (!active) show(0, null);
+      } else if (loaded.length) replaceAll(loaded);
+      note = problems.join(' · ');
+      return loaded.length ? `${loaded.length} file${loaded.length > 1 ? 's' : ''}${note ? ` (${note})` : ''}` : note || 'nothing loaded';
+    },
+
+    removeActive() {
+      if (!active) return;
+      const i = items.indexOf(active);
+      const gone = active;
+      items = items.filter((it) => it !== gone);
+      active = null;
+      if (gone.clip) onClipChange(null, null);
+      gone.dispose();
+      show(Math.min(i, items.length - 1), null);
+      note = '';
     },
 
     clear() {
       token++;
-      dropSvg();
-      dropClip();
-      if (texture) gl.deleteTexture(texture);
-      texture = null;
-      aspect = 1;
-      status = EMPTY;
+      replaceAll([]);
+      note = '';
     },
 
-    get clip() {
-      return clip;
+    want(px) {
+      active?.want(px);
     },
+    ensure(px) {
+      return active?.ensure(px) ?? Promise.resolve();
+    },
+
     tick(p, paused) {
-      clip?.tick(p, paused);
+      if (!items.length) return;
+      show(indexFor(p), p);
+      active?.clip?.tick(p, paused);
     },
 
-    want(longestPx) {
-      if (!svgImg || drawing) return;
-      const b = bucket(longestPx);
-      // Grow at once; shrink only when far too big (saves memory after a big export).
-      if (b > svgSize || b * 4 <= svgSize) {
-        drawing = drawSvg(b).finally(() => (drawing = null));
+    beginExport() {
+      exporting = true;
+      pendingRestart = true;
+    },
+    async exportFrame(dt, p, lockedTime) {
+      if (!items.length) return;
+      show(indexFor(p), null);
+      const clip = active?.clip;
+      if (!clip) return;
+      if (pendingRestart) {
+        clip.beginExport(); // its next frame is its start point
+        pendingRestart = false;
       }
+      const t = lockedTime(active!.file);
+      if (t !== null) await clip.exportFrameAt(t);
+      else await clip.exportFrame(dt, p);
     },
-
-    async ensure(longestPx) {
-      if (!svgImg) return;
-      if (drawing) await drawing;
-      const b = bucket(longestPx);
-      if (b !== svgSize) await drawSvg(b);
+    endExport() {
+      exporting = false;
+      items.forEach((it) => it.clip?.endExport());
     },
   };
   return source;

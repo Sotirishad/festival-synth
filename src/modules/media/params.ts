@@ -49,11 +49,13 @@ export interface MediaParams extends ModuleParams {
   /** Part of the clip that plays, as fractions 0–1 of its length. */
   clipStart: number;
   clipEnd: number;
+  /** Which file of the set is on show (1 = first). A dropdown, so triggers / scenes can step it. */
+  item: number;
   /** Cue point 1–8 (evenly across start → end). Changing it jumps the clip there — triggers can step it on the beat. */
   cue: number;
 }
 
-export const mediaDefaults = (): MediaParams => ({
+export const mediaDefaults = (over: Partial<MediaParams> = {}): MediaParams => ({
   enabled: false,
   fit: 'fit',
   outside: 'black',
@@ -80,6 +82,8 @@ export const mediaDefaults = (): MediaParams => ({
   clipStart: 0,
   clipEnd: 1,
   cue: 1,
+  item: 1,
+  ...over,
 });
 
 export const OUTSIDE_INDEX: Record<MediaOutside, number> = { black: 0, repeat: 1, mirror: 2, transparent: 3 };

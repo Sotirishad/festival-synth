@@ -9,7 +9,7 @@ typography, high-res export, presets, and sharing with a collaborator. Used to b
 
 | Module | What it does (web version) | Key params |
 |---|---|---|
-| Media A (first in the chain, off by default) | Your own picture (JPEG / PNG / SVG) or clip (MP4) — no PDF: load button or drag & drop. Clips: play (switch), speed 1/16–16×, loop (off = hold last frame), start / end as fractions of the clip, restart, **cue** 1–8 (jump to 8 even points across start → end; triggers can step it on the beat); muted unless Audio → source is *video sound*; Output → paused also pauses the clip. Fit / fill / stretch / fit width / fit height, outside = black / repeat / mirror repeat / transparent; transparency of PNG/SVG shows the incoming picture. SVG is re-drawn at the size being rendered (sharp at any export size). The file stays on this computer and is not saved in the state | fit, outside, x, y, scale, rotation, spin, mirror H/V, brightness, contrast, saturation, hue, black & white, invert, use transparency, level, mix · video: play, speed, loop, start, end, cue |
+| Media A / Media B (first in the chain, both off by default; B sits on top of A: outside = transparent) | Your own picture (JPEG / PNG / SVG) or clip (MP4) — no PDF. Each slot holds a **set** of up to 16 files (load… one or several, add to set…, remove item, clear set); **item** (dropdown 1…N) picks the one on show — triggers can step it (next / random on the beat), scenes store it. All items are pre-loaded (instant switching); a clip coming on starts at its start point. Clips: play (switch), speed 1/16–16×, loop (off = hold last frame), start / end as fractions of the clip, restart, **cue** 1–8 (jump to 8 even points across start → end; triggers can step it on the beat); muted unless Audio → source is *video sound*; Output → paused also pauses the clip. Fit / fill / stretch / fit width / fit height, outside = black / repeat / mirror repeat / transparent; transparency of PNG/SVG shows the incoming picture. SVG is re-drawn at the size being rendered (sharp at any export size). The file stays on this computer and is not saved in the state | fit, outside, x, y, scale, rotation, spin, mirror H/V, brightness, contrast, saturation, hue, black & white, invert, use transparency, level, mix · item · video: play, speed, loop, start, end, cue |
 | Oscillator A / B | Generates waveforms across the frame (horizontal, vertical, radial) | waveform (sine/tri/saw/square), freq, phase, rate/drift, direction, sync |
 | Shape A / B (DSG3) | H and V axis signals (built-in position or Oscillator A/B), folded and curved, combined into a shape | shape (diamond, square, cross, x-lines, circle, star), fill gradient/solid, threshold, softness, H/V source, fold H/V, curve H/V, x, y, width, height, repeat, rotation, spin, invert, level, offset, mix |
 | Ribbons | Picks a brightness window (center/span), stretches it into a ramp; outputs ramp up/down, key, D0–D2 bits or bits → RGB (8 flat colours) | output, bit order, center, span, sweep, repeat, softness, outside (black/original/white), enable (always / osc A / osc B) + invert (EN̄), invert, level, mix |
@@ -28,7 +28,8 @@ Inputs: image files (Media A, Phase 3 · 1) · MP4 video (Media A, Phase 3 · 2)
 - Each module's **input** = previous in chain (default) · nothing (black) · **tap** of any earlier, enabled module.
 - Keyer (background / key) and Encoder (R/G/B) can also tap earlier modules.
 - Fixed output stage after the patch: Encoder → Break → Glitch → Real mode.
-- Drag & drop anywhere on the window: images → Media A, audio → Audio menu, anything else → a short message.
+- Drag & drop anywhere on the window: pictures / clips → Media B if only its section is open, else Media A (several files = a set,
+  Shift = add to the set); audio → Audio menu; anything else → a short message.
 - A live **patch diagram** (Patch section) shows boxes and cables. "reset patch" restores the default order and inputs.
 
 ## 2a. Scenes (Scenes section, after Patch)
@@ -61,7 +62,7 @@ Inputs: image files (Media A, Phase 3 · 1) · MP4 video (Media A, Phase 3 · 2)
 
 ## 3. Audio reactivity (Audio menu, bottom of the panel)
 - Input: **off / microphone / audio file / test signal / video sound (Media A)**. Video sound = the sound of the MP4
-  clip in Media A, from the same player as the picture (play / freeze / speed / cue in Media A move it too). Load button or drag & drop a file onto the window
+  clip on show in Media A, from the same player as the picture (play / freeze / speed / cue in Media A move it too). Load button or drag & drop a file onto the window
   (mp3, wav, m4a, aac, ogg, flac; it stays on this computer). Play/pause, loop and volume for files and the
   test signal. The mic is analysed only, never played back. Test signal = kick / hats / sweep at an adjustable BPM.
 - Analysis (about 60× per second, own clock): **lows / mids / highs** (crossovers 40–1000 Hz and 1–12 kHz),

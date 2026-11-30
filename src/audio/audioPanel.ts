@@ -107,7 +107,7 @@ export function addAudioFolder(
   // Drag & drop an audio file anywhere on the window (the latest panel's handler is used).
   registerDrop('audio', {
     accepts: (x) => x.type.startsWith('audio/') || /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(x.name),
-    use: useFile,
+    use: (files) => useFile(files[0]),
   });
 
   return { dispose: () => meters.dispose() };

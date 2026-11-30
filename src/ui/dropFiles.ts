@@ -3,7 +3,8 @@
 
 interface DropTarget {
   accepts(f: File): boolean;
-  use(f: File): void;
+  /** All dropped files this target accepts; `add` = Shift was held (add instead of replace). */
+  use(files: File[], add: boolean): void;
 }
 
 const targets = new Map<string, DropTarget>();
@@ -38,18 +39,14 @@ export function registerDrop(name: string, target: DropTarget) {
     e.preventDefault();
     const files = [...(e.dataTransfer?.files ?? [])];
     if (!files.length) return;
-    let used = 0;
-    const taken = new Set<string>();
+    // Each file goes to the first target that accepts it; each target gets its files in one go.
+    const byTarget = new Map<DropTarget, File[]>();
     for (const f of files) {
-      for (const [n, t] of targets) {
-        if (taken.has(n) || !t.accepts(f)) continue;
-        taken.add(n); // one file per target per drop
-        t.use(f);
-        used++;
-        break;
-      }
+      const t = [...targets.values()].find((x) => x.accepts(f));
+      if (t) byTarget.set(t, [...(byTarget.get(t) ?? []), f]);
     }
-    if (!used) {
+    for (const [t, fs] of byTarget) t.use(fs, e.shiftKey);
+    if (!byTarget.size) {
       toast(`Can't use “${files[0].name}”. Drop an image (JPEG, PNG, SVG), an MP4 video or an audio file (mp3, wav, m4a, aac, ogg, flac).`);
     }
   });

@@ -1,16 +1,17 @@
-// Media module: your own picture (JPEG / PNG / SVG) or clip (MP4) as a source in the rack.
+// Media module: your own pictures (JPEG / PNG / SVG) and clips (MP4) as a source in the rack —
+// a set of up to 16 files, with `item` choosing the one on show.
 // It patches, taps, modulates and exports like every other module.
 
 import type { FolderApi } from 'tweakpane';
 import { bindTexture, createProgram, drawFullscreen, includeGlsl } from '../../gl/context';
 import type { VideoModule } from '../../engine/types';
 import { addCurvedSlider } from '../../ui/curvedSlider';
-import { registerDrop, toast } from '../../ui/dropFiles';
+import { toast } from '../../ui/dropFiles';
 import { addMixControls, MIX_MODE_INDEX } from '../common/mix';
 import mixLib from '../common/mix.glsl?raw';
 import { OUTSIDE_INDEX, mediaBox, type MediaParams } from './params';
-import { MEDIA_ACCEPT, mediaKind, type MediaSource } from './source';
-import { CUES } from './video';
+import { MEDIA_ACCEPT, type MediaSource } from './source';
+import { addVideoControls } from './videoControls';
 import shaderSrc from './shader.glsl?raw';
 
 const UNIFORMS = [
@@ -23,7 +24,9 @@ export function createMedia(
   id: string,
   label: string,
   source: MediaSource,
-): VideoModule<MediaParams> & { loadFile(f: File): Promise<void> } {
+  /** Rebuild the panel (the item dropdown lists exactly the files in the set). */
+  rebuild: () => void,
+): VideoModule<MediaParams> & { loadFiles(files: File[], add: boolean): Promise<string>; isOpen(): boolean } {
   const program = createProgram(gl, includeGlsl(shaderSrc, { mix: mixLib }));
   const u = Object.fromEntries(UNIFORMS.map((n) => [n, gl.getUniformLocation(program, n)])) as Record<
     (typeof UNIFORMS)[number],
@@ -33,35 +36,41 @@ export function createMedia(
 
   // The latest panel's settings + folder (the panel can be rebuilt).
   let ui: { p: MediaParams; folder: FolderApi } | null = null;
-  let showVideoUi = () => {};
 
-  /** Load a picture; switches the module on when it worked. */
-  async function loadFile(f: File) {
-    await source.load(f);
-    if (source.texture && ui && mediaKind(f)) {
-      ui.p.enabled = true;
+  /** Load files (replace the set or add to it); switches the module on when something loaded. */
+  async function loadFiles(files: File[], add: boolean): Promise<string> {
+    const before = source.count;
+    const msg = await source.load(files, add);
+    if (ui) {
+      if (source.count && (!add || !before)) ui.p.item = 1; // a new set starts at its first file
+      if (source.count) ui.p.enabled = true;
       ui.folder.refresh();
     }
-    showVideoUi();
-    if (!mediaKind(f)) toast(source.status);
+    if (source.count !== before || !add) rebuild();
+    return msg;
   }
-
-  registerDrop(id, { accepts: (f) => mediaKind(f) !== null, use: (f) => void loadFile(f) });
 
   const fileInput = document.createElement('input');
   fileInput.type = 'file';
+  fileInput.multiple = true;
   fileInput.accept = MEDIA_ACCEPT;
+  let addMode = false;
   fileInput.onchange = () => {
-    const f = fileInput.files?.[0];
-    if (f) void loadFile(f);
+    const files = [...(fileInput.files ?? [])];
+    if (files.length) void loadFiles(files, addMode).then((m) => toast(`${label}: ${m}`));
     fileInput.value = '';
+  };
+  const pick = (add: boolean) => {
+    addMode = add;
+    fileInput.click();
   };
 
   return {
     id,
     label,
     inputs: ['in'],
-    loadFile,
+    loadFiles,
+    isOpen: () => !!ui?.folder.expanded,
     render(gl, ctx, p, inputs) {
       spinAngle = (spinAngle + ctx.dt * p.spin) % 360;
       const frameAspect = ctx.width / ctx.height;
@@ -96,10 +105,22 @@ export function createMedia(
       ui = { p, folder };
       const info = { get file() { return source.status; } };
       folder.addBinding(info, 'file', { label: 'file', readonly: true, multiline: true, rows: 2, interval: 500 });
-      folder.addButton({ title: 'load image / video…' }).on('click', () => fileInput.click());
-      folder.addButton({ title: 'clear' }).on('click', () => {
+      folder.addButton({ title: 'load… (one or several files)' }).on('click', () => pick(false));
+      folder.addButton({ title: 'add to set…' }).on('click', () => pick(true));
+      // Which file of the set is on show — a dropdown, so triggers can step it (next / random on the beat).
+      const names = source.names;
+      folder.addBinding(p, 'item', {
+        options: names.length
+          ? Object.fromEntries(names.map((n, i) => [`${i + 1} · ${n.length > 18 ? n.slice(0, 17) + '…' : n}`, i + 1]))
+          : { '— (empty)': 1 },
+      });
+      folder.addButton({ title: 'remove item' }).on('click', () => {
+        source.removeActive();
+        rebuild();
+      });
+      folder.addButton({ title: 'clear set' }).on('click', () => {
         source.clear();
-        showVideo();
+        rebuild();
       });
 
       folder.addBinding(p, 'fit', {
@@ -128,30 +149,9 @@ export function createMedia(
       c.addBinding(p, 'useAlpha', { label: 'use transparency' });
       c.addBinding(p, 'level', { min: 0, max: 8 });
 
-      // Video: only shown while an MP4 clip is loaded.
-      const v = folder.addFolder({ title: 'Video' });
-      const pos = {
-        get position() {
-          const c = source.clip;
-          if (!c) return '';
-          const s = Math.min(p.clipStart, p.clipEnd) * c.duration, e = Math.max(p.clipStart, p.clipEnd) * c.duration;
-          return `${c.position.toFixed(1)} / ${c.duration.toFixed(1)} s · ${s.toFixed(1)}–${e.toFixed(1)}`;
-        },
-      };
-      v.addBinding(pos, 'position', { readonly: true, interval: 200 });
-      v.addBinding(p, 'play');
-      addCurvedSlider(v, p, 'speed', { curve: 'log', min: 1 / 16, max: 16 });
-      v.addBinding(p, 'loop');
-      v.addBinding(p, 'clipStart', { label: 'start', min: 0, max: 1 });
-      v.addBinding(p, 'clipEnd', { label: 'end', min: 0, max: 1 });
-      v.addBinding(p, 'cue', {
-        label: 'cue (jump)',
-        options: Object.fromEntries(Array.from({ length: CUES }, (_, i) => [String(i + 1), i + 1])),
-      });
-      v.addButton({ title: 'restart' }).on('click', () => source.clip?.restart(p));
-      const showVideo = () => (v.hidden = !source.clip);
-      showVideo();
-      showVideoUi = showVideo;
+      const showVideo = addVideoControls(folder, p, source);
+      // The Video folder follows the item on show (which triggers can change at any time).
+      const timer = setInterval(() => (folder.element.isConnected ? showVideo() : clearInterval(timer)), 300);
 
       addMixControls(folder, p);
     },

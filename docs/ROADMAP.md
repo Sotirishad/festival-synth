@@ -32,7 +32,7 @@ dominant frequency. Audio is only ever a *modulation source*: it never gets wire
 - [x] 5. Transitions: scene snapshots (A/B) with beat-synced or audio-driven crossfade / morph
 - [x] 6. Audio-synced export: render MP4 frame by frame from an audio file's analysis and include the soundtrack
 
-## Phase 3 — Image & video input (JPEG, PNG, SVG, MP4 — no PDF)
+## Phase 3 — Image & video input (JPEG, PNG, SVG, MP4 — no PDF) ✅ complete
 Pictures and video clips become sources in the rack: a **Media** module you patch like any other
 (position in the chain, input, taps, diagram). Everything it has can be moved by routes, LFOs, triggers and scenes,
 and it exports at full quality. Only JPEG, PNG, SVG and MP4 are accepted; PDF is deliberately not supported.
@@ -43,7 +43,7 @@ and it exports at full quality. Only JPEG, PNG, SVG and MP4 are accepted; PDF is
       MP4/GIF/still export (each frame decoded at its exact time, never screen-recorded)
 - [x] 3. The video's own sound: use an MP4's audio track as an Audio-menu source (live reactivity, synced export
       and soundtrack), plus playback position / speed as mod and trigger targets (scrub, jump on beat, freeze)
-- [ ] 4. Media B + media sets: a second slot, and several images/clips per slot that triggers or scenes can step
+- [x] 4. Media B + media sets: a second slot, and several images/clips per slot that triggers or scenes can step
       through (next / random image on the beat)
 
 ## Phase 4 — Typography
