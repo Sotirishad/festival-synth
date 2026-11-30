@@ -64,6 +64,12 @@ function suggestRoutes(list: readonly (readonly [ModSource, string, number])[]) 
 }
 const typoHooks = {
   addRoutes: () => suggestRoutes([['lows', 'typography.scale', 0.15], ['beat', 'typography.bounce', 0.5], ['mids', 'typography.sway', 0.2], ['highs', 'typography.tracking', 0.15]]),
+  addBreakRoutes: () => {
+    if (!state.triggers.some((t) => t.target === 'typography.pattern')) {
+      state.triggers.push(makeTrigger({ action: 'random', target: 'typography.pattern', when: 'beat' }));
+    }
+    suggestRoutes([['level', 'typography.breakAmount', 0.6], ['highs', 'typography.scatter', 0.4], ['lows', 'typography.pieceSize', 0.3]]);
+  },
   rebuild: () => panel?.rebuild(),
 };
 const typography = createTypography(gl, typoHooks);

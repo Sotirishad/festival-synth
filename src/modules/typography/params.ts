@@ -9,6 +9,11 @@ export type TypoAlign = 'left' | 'centre' | 'right';
 export type TypoStyle = 'fill' | 'outline' | 'both';
 /** straight line, sine wave, circle, or the baseline riding a tap's brightness (e.g. Oscillator A). */
 export type TypoPath = 'straight' | 'wave' | 'orbit' | 'follow';
+/** clean = crisp letters; break = the letters shatter (style below). */
+export type TypoMode = 'clean' | 'break';
+/** pixel = square blocks; scanline = thin horizontal lines sliding sideways. (Task 3 adds more.) */
+export type BreakStyle = 'pixel' | 'scanline';
+export type ScatterDir = 'both' | 'sideways' | 'updown';
 
 export interface TypographyParams extends ModuleParams {
   /** The text (Enter = new line). */
@@ -53,6 +58,26 @@ export interface TypographyParams extends ModuleParams {
   pathTilt: boolean;
   /** Which picture the baseline follows (path = follow). */
   followSource: TapId;
+  // Break mode
+  mode: TypoMode;
+  breakStyle: BreakStyle;
+  /** 0 = nothing breaks … 1 = every piece breaks. Drive it with loudness. */
+  breakAmount: number;
+  /** Block size / line thickness, as a fraction of the frame height. */
+  pieceSize: number;
+  /** How far broken pieces fly (0–1 → up to half the frame). */
+  scatter: number;
+  scatterDir: ScatterDir;
+  /** Share of broken pieces that vanish. */
+  dropout: number;
+  /** 0 = broken pieces keep crisp letter edges … 1 = solid pixel blocks. */
+  pixelate: number;
+  /** Scanlines: dark gaps between the lines. */
+  gaps: number;
+  /** New random pattern this many times per second (0 = still). Freezes while paused. */
+  jitter: number;
+  /** Shatter pattern 1–8 (a dropdown, so triggers can pick a new one on the beat). */
+  pattern: number;
   mixMode: MixMode;
   mixAmount: number;
 }
@@ -83,6 +108,20 @@ export const typographyDefaults = (): TypographyParams => ({
   pathSpeed: 0,
   pathTilt: true,
   followSource: 'oscA',
+  mode: 'clean',
+  breakStyle: 'pixel',
+  breakAmount: 0.5,
+  pieceSize: 0.03,
+  scatter: 0.3,
+  scatterDir: 'both',
+  dropout: 0.3,
+  pixelate: 0,
+  gaps: 0.3,
+  jitter: 0,
+  pattern: 1,
   mixMode: 'replace',
   mixAmount: 1,
 });
+
+export const SCATTER_DIR_INDEX: Record<ScatterDir, number> = { both: 0, sideways: 1, updown: 2 };
+export const BREAK_STYLE_INDEX: Record<BreakStyle, number> = { pixel: 0, scanline: 1 };

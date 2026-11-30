@@ -10,11 +10,14 @@ import { hexToRgb } from '../colorMix/params';
 import { addTypographyControls, type TypographyHooks } from './controls';
 import { createTextMask } from './draw';
 import { fonts } from './fonts';
-import type { TypographyParams } from './params';
+import { BREAK_STYLE_INDEX, SCATTER_DIR_INDEX, type TypographyParams } from './params';
+import breakLib from './break.glsl?raw';
 import shaderSrc from './shader.glsl?raw';
 
 const UNIFORMS = [
   'uIn', 'uMask', 'uFollow', 'uFollowOn', 'uFollowAmount', 'uRowY', 'uFill', 'uOutline', 'uMixMode', 'uMixAmount',
+  'uMode', 'uResolution', 'uBreakStyle', 'uBreakAmount', 'uPieceSize', 'uScatter', 'uScatterDir', 'uDropout',
+  'uPixelate', 'uGaps', 'uSeed',
 ] as const;
 
 export type TypographyModule = VideoModule<TypographyParams> & {
@@ -23,13 +26,14 @@ export type TypographyModule = VideoModule<TypographyParams> & {
 };
 
 export function createTypography(gl: WebGL2RenderingContext, hooks: TypographyHooks): TypographyModule {
-  const program = createProgram(gl, includeGlsl(shaderSrc, { mix: mixLib }));
+  const program = createProgram(gl, includeGlsl(shaderSrc, { mix: mixLib, break: breakLib }));
   const u = Object.fromEntries(UNIFORMS.map((n) => [n, gl.getUniformLocation(program, n)])) as Record<
     (typeof UNIFORMS)[number],
     WebGLUniformLocation | null
   >;
   const mask = createTextMask(gl);
   let phase = 0; // own path clock: freezes while paused
+  let jitterClock = 0; // break pattern re-rolls: freezes while paused
   let requested = '';
   void fonts.preload();
 
@@ -62,6 +66,19 @@ export function createTypography(gl: WebGL2RenderingContext, hooks: TypographyHo
       gl.uniform3fv(u.uOutline, hexToRgb(p.outlineColour));
       gl.uniform1i(u.uMixMode, MIX_MODE_INDEX[p.mixMode]);
       gl.uniform1f(u.uMixAmount, p.mixAmount);
+      // Break mode: the pattern number picks the dice; jitter re-rolls them by itself.
+      jitterClock = (jitterClock + ctx.dt * Math.max(0, p.jitter)) % 1e4;
+      gl.uniform1i(u.uMode, p.mode === 'break' ? 1 : 0);
+      gl.uniform2f(u.uResolution, ctx.width, ctx.height);
+      gl.uniform1i(u.uBreakStyle, BREAK_STYLE_INDEX[p.breakStyle]);
+      gl.uniform1f(u.uBreakAmount, p.breakAmount);
+      gl.uniform1f(u.uPieceSize, p.pieceSize);
+      gl.uniform1f(u.uScatter, p.scatter);
+      gl.uniform1i(u.uScatterDir, SCATTER_DIR_INDEX[p.scatterDir]);
+      gl.uniform1f(u.uDropout, p.dropout);
+      gl.uniform1f(u.uPixelate, p.pixelate);
+      gl.uniform1f(u.uGaps, p.gaps);
+      gl.uniform1f(u.uSeed, (Math.round(p.pattern) * 97 + Math.floor(jitterClock)) % 1000);
       drawFullscreen(gl);
     },
     addControls(folder, p) {

@@ -64,7 +64,7 @@ in a Clean Motion mode and a Break mode where sound and video tear the text apar
       "add suggested sound routes") and paths (straight / wave / orbit / follow Oscillator A or any tap);
       all controls are mod / trigger / scene targets
       *(was: "text layer rendered to texture, font upload" + "size/weight/position as modulatable params")*
-- [ ] 2. Break mode · Pixel / Scanline shatter (+ scatter): louder / higher = more breakup; break targets + beat triggers
+- [x] 2. Break mode · Pixel / Scanline shatter (+ scatter): louder / higher = more breakup; break targets + beat triggers
 - [ ] 3. Break mode · Video displacement (text warped or masked by Media A / any tap) and Sound slice / RGB fracture
       *(was: "pixel-break / slice / scatter effects driven by audio", split over Tasks 2–3)*
 - [ ] 4. Text as a modulation source (its mask drives other modules)
