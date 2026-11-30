@@ -15,8 +15,10 @@ export interface AudioEngine {
   togglePlay(): void;
   /** Apply volume / loop / bpm changes. */
   apply(): void;
-  /** The loaded audio file (for audio-synced video export), or null. */
+  /** The file to follow in audio-synced video export (audio file, or Media A's clip for video sound), or null. */
   readonly file: File | null;
+  /** Media A's clip changed (null = none). Its sound is used when the source is 'video'. */
+  setVideo(el: HTMLVideoElement | null, file: File | null, hasAudio: boolean): void;
   /** Latest spectrum (dB per bin) and waveform, or null when nothing is running. */
   read(): { freq: Float32Array; time: Float32Array } | null;
 }
@@ -37,6 +39,27 @@ export function createAudioEngine(settings: () => AudioSettings): AudioEngine {
   let elNode: MediaElementAudioSourceNode | null = null;
   let fileName = '';
   let loadedFile: File | null = null;
+  // Video sound: Media A's <video> element (one source node per element — Web Audio allows only one).
+  let video: { el: HTMLVideoElement; file: File; hasAudio: boolean } | null = null;
+  const videoNodes = new WeakMap<HTMLVideoElement, MediaElementAudioSourceNode>();
+  let videoNode: MediaElementAudioSourceNode | null = null;
+
+  function disconnectVideo() {
+    videoNode?.disconnect();
+    videoNode = null;
+    if (video) video.el.muted = true;
+  }
+
+  function connectVideo() {
+    disconnectVideo();
+    if (!video || !video.hasAudio || !ctx) return;
+    let node = videoNodes.get(video.el);
+    if (!node) videoNodes.set(video.el, (node = ctx.createMediaElementSource(video.el)));
+    node.connect(analyser);
+    node.connect(monitor);
+    videoNode = node;
+    video.el.muted = false;
+  }
 
   function ensure(): AudioContext {
     if (!ctx) {
@@ -64,6 +87,7 @@ export function createAudioEngine(settings: () => AudioSettings): AudioEngine {
       test = null;
     }
     audioEl.pause();
+    disconnectVideo();
   }
 
   const fmt = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '–:––');
@@ -73,14 +97,28 @@ export function createAudioEngine(settings: () => AudioSettings): AudioEngine {
       if (current === 'file' && fileName) {
         return `${fileName} · ${fmt(audioEl.currentTime)} / ${fmt(audioEl.duration)}${audioEl.paused ? ' (paused)' : ''}`;
       }
+      if (current === 'video') {
+        if (!video) return 'Video sound: Media A has no clip — load an MP4 in Media A';
+        if (!video.hasAudio) return `Video sound: “${video.file.name}” has no sound`;
+        const el = video.el;
+        return `${video.file.name} (video sound) · ${fmt(el.currentTime)} / ${fmt(el.duration)}${el.paused ? ' (paused in Media A)' : ''}`;
+      }
       if (current === 'test') return `Test signal · ${settings().bpm} BPM${test ? '' : ' (paused)'}`;
       return status;
     },
     get playing() {
+      if (current === 'video') return !!video && !video.el.paused;
       return current === 'mic' ? !!mic : current === 'test' ? !!test : current === 'file' ? !audioEl.paused : false;
     },
     get file() {
+      if (current === 'video') return video?.hasAudio ? video.file : null;
       return loadedFile;
+    },
+
+    setVideo(el, file, hasAudio) {
+      disconnectVideo();
+      video = el && file ? { el, file, hasAudio } : null;
+      if (current === 'video') connectVideo();
     },
     get sampleRate() {
       return ctx?.sampleRate ?? 48000;
@@ -120,6 +158,8 @@ export function createAudioEngine(settings: () => AudioSettings): AudioEngine {
         }
         status = 'No file loaded — click “load audio file…” or drop a file on the window';
         if (fileName) void audioEl.play();
+      } else if (source === 'video') {
+        connectVideo(); // play / pause / speed are Media A's controls
       }
       engine.apply();
     },

@@ -42,7 +42,12 @@ export interface MediaSource {
 /** Pixel budget for one SVG drawing (≈ 8192 × 4096). */
 const MAX_PIXELS = 32 * 1024 * 1024;
 
-export function createMediaSource(gl: WebGL2RenderingContext, gpuMax: number): MediaSource {
+export function createMediaSource(
+  gl: WebGL2RenderingContext,
+  gpuMax: number,
+  /** Called when the clip changes (null = no clip), e.g. so the audio engine can use its sound. */
+  onClipChange: (clip: VideoClip | null, file: File | null) => void = () => {},
+): MediaSource {
   let texture: WebGLTexture | null = null;
   let aspect = 1;
   let status = EMPTY;
@@ -60,7 +65,9 @@ export function createMediaSource(gl: WebGL2RenderingContext, gpuMax: number): M
   }
 
   function dropClip() {
-    clip?.dispose();
+    if (!clip) return;
+    onClipChange(null, null);
+    clip.dispose();
     clip = null;
   }
 
@@ -129,8 +136,9 @@ export function createMediaSource(gl: WebGL2RenderingContext, gpuMax: number): M
           dropSvg();
           dropClip();
           clip = c;
+          onClipChange(c, f);
           aspect = c.aspect;
-          status = `${f.name} · MP4 ${c.info}`;
+          status = `${f.name} · MP4 ${c.info}${c.hasAudio ? ' · with sound' : ' · no sound'}`;
         } else if (kind === 'raster') {
           let bmp = await createImageBitmap(f, { premultiplyAlpha: 'none' });
           const { width, height } = bmp;

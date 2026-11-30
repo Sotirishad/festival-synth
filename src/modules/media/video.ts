@@ -1,5 +1,6 @@
 // An MP4 clip as a GPU texture.
-// Live: a hidden, muted <video> element plays it; each new frame is uploaded to the GPU.
+// Live: a hidden <video> element plays it; each new frame is uploaded to the GPU. It's muted unless the
+// Audio menu's source is "video sound", which takes its sound from this same element (picture + sound stay together).
 // Export: the clip is decoded frame by frame with mediabunny at the exact clip time of every exported
 // frame, so videos are frame-exact however slow the computer is (never screen-recorded).
 
@@ -14,12 +15,17 @@ export interface VideoClip {
   readonly info: string;
   /** Live clip time, seconds. */
   readonly position: number;
+  /** The live player (its sound is the Audio menu's "video sound"). */
+  readonly element: HTMLVideoElement;
+  readonly hasAudio: boolean;
   /** Live: play / pause, speed, start–end loop; uploads new frames. */
   tick(p: MediaParams, paused: boolean): void;
   restart(p: MediaParams): void;
   /** Video export: frame 1 = clip start; each call advances by dt × speed and decodes that exact frame. */
   beginExport(): void;
   exportFrame(dt: number, p: MediaParams): Promise<void>;
+  /** Synced to the clip's own sound: show exactly clip time t (speed / freeze / cue / loop don't apply). */
+  exportFrameAt(t: number): Promise<void>;
   endExport(): void;
   dispose(): void;
 }
@@ -33,6 +39,14 @@ function range(p: MediaParams, dur: number): [number, number] {
   const s = clamp01(Math.min(p.clipStart, p.clipEnd)) * dur;
   const e = clamp01(Math.max(p.clipStart, p.clipEnd)) * dur;
   return e - s < 0.02 ? [s, Math.min(dur, s + 0.02)] : [s, e];
+}
+
+export const CUES = 8;
+/** Cue n (1–8) = n-th of 8 equal points across the playing part. */
+function cueTime(p: MediaParams, dur: number): number {
+  const [s, e] = range(p, dur);
+  const n = Math.min(CUES, Math.max(1, Math.round(p.cue)));
+  return s + ((n - 1) / CUES) * (e - s);
 }
 
 export async function createVideoClip(
@@ -56,11 +70,12 @@ export async function createVideoClip(
   if (Math.max(w, h) > gpuMax) throw new Error(`${w} × ${h} is larger than the GPU limit (${gpuMax} px)`);
   const fps = (await track.computePacketStats(120)).averagePacketRate;
   const sink = new CanvasSink(track); // applies the rotation flag, so phone videos come out upright
+  const hasAudio = !!(await input.getPrimaryAudioTrack().catch(() => null));
 
   // 2. The live player.
   const url = URL.createObjectURL(file);
   const video = document.createElement('video');
-  video.muted = true; // the clip's sound comes in Phase 3 · 3
+  video.muted = true; // the audio engine unmutes it when the source is "video sound"
   video.playsInline = true;
   video.preload = 'auto';
   video.src = url;
@@ -82,6 +97,8 @@ export async function createVideoClip(
   upload(video);
   dirty = false;
 
+  let liveCue = -1; // last cue seen live (a change = jump)
+  let exportCue = -1;
   let holding = false; // loop off and the end was reached: stay on the last frame
   let exporting = false;
 
@@ -127,6 +144,8 @@ export async function createVideoClip(
     get position() {
       return video.currentTime;
     },
+    element: video,
+    hasAudio,
 
     tick(p, paused) {
       if (exporting) return;
@@ -134,7 +153,14 @@ export async function createVideoClip(
       const rate = speedOf(p);
       if (Math.abs(video.playbackRate - rate) > 1e-3) video.playbackRate = rate;
       const t = video.currentTime;
-      if (!video.seeking) {
+      if (liveCue !== p.cue) {
+        // A new cue (from the panel, a trigger or a scene): jump there. Not on the very first tick.
+        if (liveCue !== -1) {
+          video.currentTime = cueTime(p, duration);
+          holding = false;
+        }
+        liveCue = p.cue;
+      } else if (!video.seeking) {
         if (t < s - 0.05 || t > e + 0.05) {
           video.currentTime = s; // start / end moved past the playhead
           holding = false;
@@ -170,7 +196,11 @@ export async function createVideoClip(
       const [s, e] = range(p, duration);
       if (first) {
         clipT = s;
+        exportCue = p.cue;
         first = false;
+      } else if (p.cue !== exportCue) {
+        clipT = cueTime(p, duration); // jump to the new cue
+        exportCue = p.cue;
       } else if (p.play) {
         clipT += dt * speedOf(p);
       }
@@ -184,6 +214,11 @@ export async function createVideoClip(
       }
       if (clipT < s) clipT = s;
       const f = await frameAt(clipT);
+      if (f) upload(f.canvas);
+    },
+
+    async exportFrameAt(t) {
+      const f = await frameAt(Math.min(Math.max(0, t), duration - 2 * EPS));
       if (f) upload(f.canvas);
     },
 

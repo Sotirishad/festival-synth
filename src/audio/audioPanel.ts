@@ -35,7 +35,7 @@ export function addAudioFolder(
   const folder = pane.addFolder({ title: 'Audio' });
 
   const sourceBinding = folder.addBinding(s, 'source', {
-    options: { off: 'off', microphone: 'mic', 'audio file': 'file', 'test signal': 'test' },
+    options: { off: 'off', microphone: 'mic', 'audio file': 'file', 'test signal': 'test', 'video sound (Media A)': 'video' },
   });
   const loadBtn = folder.addButton({ title: 'load audio file…' });
   const playBtn = folder.addButton({ title: 'play / pause' });
@@ -78,7 +78,7 @@ export function addAudioFolder(
     loadBtn.hidden = s.source !== 'file';
     playBtn.hidden = !transport;
     loop.hidden = s.source !== 'file';
-    volume.hidden = !transport;
+    volume.hidden = !transport && s.source !== 'video';
     bpm.hidden = s.source !== 'test';
   };
   update();

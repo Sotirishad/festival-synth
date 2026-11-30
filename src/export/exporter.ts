@@ -24,7 +24,8 @@ export interface SyncHooks {
   /** Video export only: once before frame 1 (e.g. put a clip at its start point). */
   beginVideo?(): void;
   /** Video export only: before each frame is drawn, after modulation (e.g. decode that clip frame). */
-  beforeFrame?(dt: number): Promise<void>;
+  /** syncTime = position in the audio (s) in audio-synced exports, else null. */
+  beforeFrame?(dt: number, syncTime: number | null): Promise<void>;
   /** After any export, also when cancelled or failed (e.g. resume the live clip). */
   afterRender?(): void;
 }
@@ -127,11 +128,15 @@ export function createExporter(
 
           await sync?.beforeRender?.(job.width, job.height);
           sync?.beginVideo?.();
-          if (sync?.beforeFrame) job.beforeDraw = (dt) => sync.beforeFrame!(dt);
+          let syncFrom: number | null = null; // set below for audio-synced exports
+          let frameNo = 0;
+          if (sync?.beforeFrame) {
+            job.beforeDraw = (dt) => sync.beforeFrame!(dt, syncFrom === null ? null : syncFrom + frameNo++ * dt);
+          }
           let withSound = false;
           if (s.audioSync) {
             const file = sync?.audioFile();
-            if (!file) throw new Error('Load an audio file first (Audio → source: audio file), or untick “sync to audio file”.');
+            if (!file) throw new Error('Nothing to sync to: choose Audio → source “audio file” (and load one) or “video sound” (an MP4 with sound in Media A), or untick “sync to audio”.');
             exporter.status = 'Analysing audio… 0 %';
             const an = await analyseFile(file, sync!.audioSettings(), (p) => {
               exporter.status = `Analysing audio… ${Math.round(p * 100)} %`;
@@ -142,6 +147,7 @@ export function createExporter(
             // The analyser looks at the last ~85 ms; look half of that ahead so each frame is centred on its moment.
             const lookahead = 2048 / an.buffer.sampleRate;
             job.duration = to - from;
+            syncFrom = from;
             job.onFrame = (_i, t) => {
               sync!.setClock(t * 1000);
               sync!.setSignals(an.at(from + t + lookahead));

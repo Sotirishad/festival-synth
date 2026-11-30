@@ -49,6 +49,8 @@ export interface MediaParams extends ModuleParams {
   /** Part of the clip that plays, as fractions 0–1 of its length. */
   clipStart: number;
   clipEnd: number;
+  /** Cue point 1–8 (evenly across start → end). Changing it jumps the clip there — triggers can step it on the beat. */
+  cue: number;
 }
 
 export const mediaDefaults = (): MediaParams => ({
@@ -77,6 +79,7 @@ export const mediaDefaults = (): MediaParams => ({
   loop: true,
   clipStart: 0,
   clipEnd: 1,
+  cue: 1,
 });
 
 export const OUTSIDE_INDEX: Record<MediaOutside, number> = { black: 0, repeat: 1, mirror: 2, transparent: 3 };

@@ -41,7 +41,7 @@ and it exports at full quality. Only JPEG, PNG, SVG and MP4 are accepted; PDF is
       diagram and mod matrix; SVG stays sharp at any export size
 - [x] 2. MP4 video in the Media module: play / pause / loop / speed / in–out points, live preview, and frame-exact
       MP4/GIF/still export (each frame decoded at its exact time, never screen-recorded)
-- [ ] 3. The video's own sound: use an MP4's audio track as an Audio-menu source (live reactivity, synced export
+- [x] 3. The video's own sound: use an MP4's audio track as an Audio-menu source (live reactivity, synced export
       and soundtrack), plus playback position / speed as mod and trigger targets (scrub, jump on beat, freeze)
 - [ ] 4. Media B + media sets: a second slot, and several images/clips per slot that triggers or scenes can step
       through (next / random image on the beat)

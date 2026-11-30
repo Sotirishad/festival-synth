@@ -50,7 +50,8 @@ const renderState = (): AppState => ({ ...state, modules: renderModules, patch: 
 const gpuMax = Math.min(8192, gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
 
 const oscPair = createOscillatorPair(gl, () => renderModules);
-const mediaSourceA = createMediaSource(gl, gpuMax);
+// Media A's clip sound feeds the Audio menu's "video sound" source.
+const mediaSourceA = createMediaSource(gl, gpuMax, (clip, file) => audio.setVideo(clip?.element ?? null, file, clip?.hasAudio ?? false));
 const mediaA = createMedia(gl, 'mediaA', 'Media A', mediaSourceA);
 const chain = createChain(gl, [
   mediaA,
@@ -103,8 +104,12 @@ const exporter = createExporter(
     },
     // MP4 clips: start at their start point, then decode the exact clip frame for every video frame.
     beginVideo: () => mediaSourceA.clip?.beginExport(),
-    beforeFrame: async (dt) => {
-      if (renderModules.mediaA.enabled) await mediaSourceA.clip?.exportFrame(dt, renderModules.mediaA);
+    beforeFrame: async (dt, syncTime) => {
+      const clip = mediaSourceA.clip;
+      if (!clip || !renderModules.mediaA.enabled) return;
+      // Synced to the clip's own sound: the picture is locked to the soundtrack.
+      if (syncTime !== null && state.audio.source === 'video') await clip.exportFrameAt(syncTime);
+      else await clip.exportFrame(dt, renderModules.mediaA);
     },
     afterRender: () => mediaSourceA.clip?.endExport(),
   },

@@ -10,6 +10,7 @@ import { addMixControls, MIX_MODE_INDEX } from '../common/mix';
 import mixLib from '../common/mix.glsl?raw';
 import { OUTSIDE_INDEX, mediaBox, type MediaParams } from './params';
 import { MEDIA_ACCEPT, mediaKind, type MediaSource } from './source';
+import { CUES } from './video';
 import shaderSrc from './shader.glsl?raw';
 
 const UNIFORMS = [
@@ -143,6 +144,10 @@ export function createMedia(
       v.addBinding(p, 'loop');
       v.addBinding(p, 'clipStart', { label: 'start', min: 0, max: 1 });
       v.addBinding(p, 'clipEnd', { label: 'end', min: 0, max: 1 });
+      v.addBinding(p, 'cue', {
+        label: 'cue (jump)',
+        options: Object.fromEntries(Array.from({ length: CUES }, (_, i) => [String(i + 1), i + 1])),
+      });
       v.addButton({ title: 'restart' }).on('click', () => source.clip?.restart(p));
       const showVideo = () => (v.hidden = !source.clip);
       showVideo();

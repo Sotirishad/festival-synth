@@ -22,10 +22,16 @@ export function addExportFolder(pane: Pane, s: ExportSettings, exporter: Exporte
   const gifScale = folder.addBinding(s, 'gifScale', { label: 'video size', options: sizeOptions });
   const colours = folder.addBinding(s, 'gifColours', { label: 'colours', min: 2, max: 256, step: 1 });
 
-  // Audio-synced video: follow the audio file loaded in the Audio menu.
-  const sync = folder.addBinding(s, 'audioSync', { label: 'sync to audio file' });
-  const fileInfo = { get value() { return exporter.audioFileName ?? 'none — load one in Audio → source: audio file'; } };
-  const fileLine = folder.addBinding(fileInfo, 'value', { label: 'audio file', readonly: true, interval: 500 });
+  // Audio-synced video: follow the audio file, or the clip's own sound (Audio → source: video sound).
+  const sync = folder.addBinding(s, 'audioSync', { label: 'sync to audio' });
+  const fileInfo = {
+    get value() {
+      const name = exporter.audioFileName;
+      if (!name) return 'none — Audio → source: audio file, or video sound (MP4 in Media A)';
+      return /\.mp4$/i.test(name) ? `${name} (video sound — the clip is locked to it)` : name;
+    },
+  };
+  const fileLine = folder.addBinding(fileInfo, 'value', { label: 'audio', readonly: true, multiline: true, rows: 2, interval: 500 });
   const from = folder.addBinding(s, 'syncFrom', { label: 'from (s)', min: 0, max: 3600, step: 0.1 });
   const to = folder.addBinding(s, 'syncTo', { label: 'to (s, 0 = end)', min: 0, max: 3600, step: 0.1 });
   const sound = folder.addBinding(s, 'withSoundtrack', { label: 'include soundtrack' });

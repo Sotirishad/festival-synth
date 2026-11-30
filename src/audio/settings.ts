@@ -1,7 +1,8 @@
 // Audio settings (state.audio). Plain JSON, kept flat so "back to default" works with the panel.
 // The audio itself (mic stream, loaded file) is runtime only — never saved, never uploaded.
 
-export type AudioSource = 'off' | 'mic' | 'file' | 'test';
+/** 'video' = the sound of the MP4 clip loaded in Media A. */
+export type AudioSource = 'off' | 'mic' | 'file' | 'test' | 'video';
 
 export interface AudioSettings {
   source: AudioSource;
