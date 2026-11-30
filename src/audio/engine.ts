@@ -1,5 +1,7 @@
 // Audio engine: plays / listens to the chosen source and feeds an analyser.
-// The AudioContext starts on your first click (browsers require a user gesture).
+// Browsers only allow sound after a click / key press on the page. If sound is started without one
+// (e.g. a file dropped on a freshly opened page), the browser blocks it silently: the engine notices,
+// says so in the status line, and starts the sound on your next click or key press.
 
 import { createTestSignal, type TestSignal } from './testSignal';
 import type { AudioSettings, AudioSource } from './settings';
@@ -43,6 +45,28 @@ export function createAudioEngine(settings: () => AudioSettings): AudioEngine {
   let video: { el: HTMLVideoElement; file: File; hasAudio: boolean } | null = null;
   const videoNodes = new WeakMap<HTMLVideoElement, MediaElementAudioSourceNode>();
   let videoNode: MediaElementAudioSourceNode | null = null;
+  let wantFilePlay = false; // the file should be playing, but the browser blocked play()
+
+  const BLOCKED = 'Sound is blocked by the browser until you interact — click anywhere on the page to start it';
+  /** The browser is holding the sound back (no click / key press on the page yet). */
+  const blocked = () => (!!ctx && ctx.state === 'suspended') || wantFilePlay;
+
+  /** Start the file; if the browser refuses (no click yet), remember it and retry on the next click. */
+  function playFile() {
+    audioEl.play().then(
+      () => (wantFilePlay = false),
+      (e: Error) => {
+        if (e.name === 'NotAllowedError') wantFilePlay = true; // AbortError = paused again meanwhile: fine
+      },
+    );
+  }
+
+  // First click / key press anywhere: let the sound out (resume the AudioContext, retry a blocked file).
+  const unlock = () => {
+    if (ctx && ctx.state === 'suspended') void ctx.resume();
+    if (wantFilePlay && current === 'file') playFile();
+  };
+  for (const type of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(type, unlock, { capture: true });
 
   function disconnectVideo() {
     videoNode?.disconnect();
@@ -72,7 +96,7 @@ export function createAudioEngine(settings: () => AudioSettings): AudioEngine {
       monitor = ctx.createGain();
       monitor.connect(ctx.destination);
     }
-    if (ctx.state === 'suspended') void ctx.resume();
+    if (ctx.state === 'suspended') void ctx.resume().catch(() => {}); // stays suspended without a click: see unlock()
     return ctx;
   }
 
@@ -87,6 +111,7 @@ export function createAudioEngine(settings: () => AudioSettings): AudioEngine {
       test = null;
     }
     audioEl.pause();
+    wantFilePlay = false;
     disconnectVideo();
   }
 
@@ -94,6 +119,7 @@ export function createAudioEngine(settings: () => AudioSettings): AudioEngine {
 
   const engine: AudioEngine = {
     get status() {
+      if (current !== 'off' && current !== 'mic' && blocked()) return BLOCKED;
       if (current === 'file' && fileName) {
         return `${fileName} · ${fmt(audioEl.currentTime)} / ${fmt(audioEl.duration)}${audioEl.paused ? ' (paused)' : ''}`;
       }
@@ -157,7 +183,7 @@ export function createAudioEngine(settings: () => AudioSettings): AudioEngine {
           elNode.connect(monitor);
         }
         status = 'No file loaded — click “load audio file…” or drop a file on the window';
-        if (fileName) void audioEl.play();
+        if (fileName) playFile();
       } else if (source === 'video') {
         connectVideo(); // play / pause / speed are Media A's controls
       }
@@ -173,8 +199,11 @@ export function createAudioEngine(settings: () => AudioSettings): AudioEngine {
 
     togglePlay() {
       if (current === 'file' && fileName) {
-        if (audioEl.paused) void audioEl.play();
-        else audioEl.pause();
+        if (audioEl.paused) playFile();
+        else {
+          audioEl.pause();
+          wantFilePlay = false;
+        }
       } else if (current === 'test') {
         if (test) {
           test.stop();
