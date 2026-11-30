@@ -9,7 +9,7 @@ typography, high-res export, presets, and sharing with a collaborator. Used to b
 
 | Module | What it does (web version) | Key params |
 |---|---|---|
-| Media A (first in the chain, off by default) | Your own picture (JPEG / PNG / SVG — no PDF): load button or drag & drop. Fit / fill / stretch / fit width / fit height, outside = black / repeat / mirror repeat / transparent; transparency of PNG/SVG shows the incoming picture. SVG is re-drawn at the size being rendered (sharp at any export size). The file stays on this computer and is not saved in the state | fit, outside, x, y, scale, rotation, spin, mirror H/V, brightness, contrast, saturation, hue, black & white, invert, use transparency, level, mix |
+| Media A (first in the chain, off by default) | Your own picture (JPEG / PNG / SVG) or clip (MP4) — no PDF: load button or drag & drop. Clips: play (switch), speed 1/16–16×, loop (off = hold last frame), start / end as fractions of the clip, restart; muted until Phase 3 · 3; Output → paused also pauses the clip. Fit / fill / stretch / fit width / fit height, outside = black / repeat / mirror repeat / transparent; transparency of PNG/SVG shows the incoming picture. SVG is re-drawn at the size being rendered (sharp at any export size). The file stays on this computer and is not saved in the state | fit, outside, x, y, scale, rotation, spin, mirror H/V, brightness, contrast, saturation, hue, black & white, invert, use transparency, level, mix · video: play, speed, loop, start, end |
 | Oscillator A / B | Generates waveforms across the frame (horizontal, vertical, radial) | waveform (sine/tri/saw/square), freq, phase, rate/drift, direction, sync |
 | Shape A / B (DSG3) | H and V axis signals (built-in position or Oscillator A/B), folded and curved, combined into a shape | shape (diamond, square, cross, x-lines, circle, star), fill gradient/solid, threshold, softness, H/V source, fold H/V, curve H/V, x, y, width, height, repeat, rotation, spin, invert, level, offset, mix |
 | Ribbons | Picks a brightness window (center/span), stretches it into a ramp; outputs ramp up/down, key, D0–D2 bits or bits → RGB (8 flat colours) | output, bit order, center, span, sweep, repeat, softness, outside (black/original/white), enable (always / osc A / osc B) + invert (EN̄), invert, level, mix |
@@ -21,7 +21,7 @@ typography, high-res export, presets, and sharing with a collaborator. Used to b
 | Glitch (final stage, before Real mode) | Horizontal bands of the picture jump sideways and wrap around | chance, band size, size variation, shift, speed |
 | Real mode (final stage, always last) | Analog artefacts of a real video signal | lines, scanlines, smear, ringing, chroma shift/bleed, jitter, flag, h-shift, v-roll, noise, streaks, master amount |
 
-Inputs: image files (Media A, Phase 3 · 1) · MP4 video (Phase 3 · 2) · later: webcam, **capture card (feed the real Dual Vision in)**.
+Inputs: image files (Media A, Phase 3 · 1) · MP4 video (Media A, Phase 3 · 2) · later: webcam, **capture card (feed the real Dual Vision in)**.
 
 ## 2. Patch (signal routing)
 - Modules run in a chain whose **order** you choose (`position` in each module section).
@@ -89,6 +89,8 @@ Inputs: image files (Media A, Phase 3 · 1) · MP4 video (Phase 3 · 2) · later
 - **Export** (panel section under Format): PNG (lossless, DPI in file) · JPEG (quality, DPI in file) · PDF (exact
   page size incl. bleed, TrimBox) · MP4 (H.264 via WebCodecs + mediabunny, frame-exact) · GIF (gifenc, 2–256 colours)
   — video settings: duration, fps, size 100/50/25 %; progress + cancel
+- MP4 clips in Media A export frame-exact: the clip starts at its *start* point on frame 1 and every exported frame
+  shows the clip frame for its exact moment (speed incl. modulation, loop / hold). Stills use the frame on screen.
 - **Audio-synced video** (MP4 / GIF): "sync to audio file" follows the file loaded in the Audio menu frame by frame
   (offline analysis, any length, range from / to in seconds); MP4 can include that part of the track as an AAC
   soundtrack. Routes, triggers, beat-synced LFOs and scene auto-play/morphs all follow the track.

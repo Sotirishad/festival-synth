@@ -1,4 +1,4 @@
-// Media module: your own picture (JPEG / PNG / SVG) as a source in the rack.
+// Media module: your own picture (JPEG / PNG / SVG) or clip (MP4) as a source in the rack.
 // It patches, taps, modulates and exports like every other module.
 
 import type { FolderApi } from 'tweakpane';
@@ -32,6 +32,7 @@ export function createMedia(
 
   // The latest panel's settings + folder (the panel can be rebuilt).
   let ui: { p: MediaParams; folder: FolderApi } | null = null;
+  let showVideoUi = () => {};
 
   /** Load a picture; switches the module on when it worked. */
   async function loadFile(f: File) {
@@ -40,6 +41,7 @@ export function createMedia(
       ui.p.enabled = true;
       ui.folder.refresh();
     }
+    showVideoUi();
     if (!mediaKind(f)) toast(source.status);
   }
 
@@ -92,9 +94,12 @@ export function createMedia(
     addControls(folder, p) {
       ui = { p, folder };
       const info = { get file() { return source.status; } };
-      folder.addBinding(info, 'file', { label: 'image', readonly: true, multiline: true, rows: 2, interval: 500 });
-      folder.addButton({ title: 'load image… (JPEG, PNG, SVG)' }).on('click', () => fileInput.click());
-      folder.addButton({ title: 'clear image' }).on('click', () => source.clear());
+      folder.addBinding(info, 'file', { label: 'file', readonly: true, multiline: true, rows: 2, interval: 500 });
+      folder.addButton({ title: 'load image / video…' }).on('click', () => fileInput.click());
+      folder.addButton({ title: 'clear' }).on('click', () => {
+        source.clear();
+        showVideo();
+      });
 
       folder.addBinding(p, 'fit', {
         options: { 'fit (whole picture)': 'fit', 'fill (crop)': 'fill', stretch: 'stretch', 'fit width': 'width', 'fit height': 'height' },
@@ -121,6 +126,27 @@ export function createMedia(
       c.addBinding(p, 'invert');
       c.addBinding(p, 'useAlpha', { label: 'use transparency' });
       c.addBinding(p, 'level', { min: 0, max: 8 });
+
+      // Video: only shown while an MP4 clip is loaded.
+      const v = folder.addFolder({ title: 'Video' });
+      const pos = {
+        get position() {
+          const c = source.clip;
+          if (!c) return '';
+          const s = Math.min(p.clipStart, p.clipEnd) * c.duration, e = Math.max(p.clipStart, p.clipEnd) * c.duration;
+          return `${c.position.toFixed(1)} / ${c.duration.toFixed(1)} s · ${s.toFixed(1)}–${e.toFixed(1)}`;
+        },
+      };
+      v.addBinding(pos, 'position', { readonly: true, interval: 200 });
+      v.addBinding(p, 'play');
+      addCurvedSlider(v, p, 'speed', { curve: 'log', min: 1 / 16, max: 16 });
+      v.addBinding(p, 'loop');
+      v.addBinding(p, 'clipStart', { label: 'start', min: 0, max: 1 });
+      v.addBinding(p, 'clipEnd', { label: 'end', min: 0, max: 1 });
+      v.addButton({ title: 'restart' }).on('click', () => source.clip?.restart(p));
+      const showVideo = () => (v.hidden = !source.clip);
+      showVideo();
+      showVideoUi = showVideo;
 
       addMixControls(folder, p);
     },

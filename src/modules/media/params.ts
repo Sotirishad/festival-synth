@@ -39,6 +39,16 @@ export interface MediaParams extends ModuleParams {
   level: number;
   mixMode: MixMode;
   mixAmount: number;
+  // Video (MP4 clips only)
+  /** Play / freeze (a switch, so triggers can freeze the clip on the beat). */
+  play: boolean;
+  /** × playback speed (log 1/16 … 16). */
+  speed: number;
+  /** On = jump back to start at the end; off = hold the last frame. */
+  loop: boolean;
+  /** Part of the clip that plays, as fractions 0–1 of its length. */
+  clipStart: number;
+  clipEnd: number;
 }
 
 export const mediaDefaults = (): MediaParams => ({
@@ -62,6 +72,11 @@ export const mediaDefaults = (): MediaParams => ({
   level: 1,
   mixMode: 'replace',
   mixAmount: 1,
+  play: true,
+  speed: 1,
+  loop: true,
+  clipStart: 0,
+  clipEnd: 1,
 });
 
 export const OUTSIDE_INDEX: Record<MediaOutside, number> = { black: 0, repeat: 1, mirror: 2, transparent: 3 };

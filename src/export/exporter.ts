@@ -21,6 +21,12 @@ export interface SyncHooks {
   setClock(ms: number | null): void;
   /** Before rendering at the export size (e.g. draw SVG pictures sharp at that size). */
   beforeRender?(width: number, height: number): Promise<void>;
+  /** Video export only: once before frame 1 (e.g. put a clip at its start point). */
+  beginVideo?(): void;
+  /** Video export only: before each frame is drawn, after modulation (e.g. decode that clip frame). */
+  beforeFrame?(dt: number): Promise<void>;
+  /** After any export, also when cancelled or failed (e.g. resume the live clip). */
+  afterRender?(): void;
 }
 
 /** Copy part of an AudioBuffer (seconds). */
@@ -120,6 +126,8 @@ export function createExporter(
           };
 
           await sync?.beforeRender?.(job.width, job.height);
+          sync?.beginVideo?.();
+          if (sync?.beforeFrame) job.beforeDraw = (dt) => sync.beforeFrame!(dt);
           let withSound = false;
           if (s.audioSync) {
             const file = sync?.audioFile();
@@ -184,6 +192,7 @@ export function createExporter(
         exporter.status = stopped ? 'Cancelled' : `Export failed: ${(e as Error).message}`;
         if (!stopped) console.error(e);
       } finally {
+        sync?.afterRender?.();
         sync?.setClock(null);
         busy = false;
       }

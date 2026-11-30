@@ -50,7 +50,7 @@ export function registerDrop(name: string, target: DropTarget) {
       }
     }
     if (!used) {
-      toast(`Can't use “${files[0].name}”. Drop an image (JPEG, PNG, SVG) or an audio file (mp3, wav, m4a, aac, ogg, flac).`);
+      toast(`Can't use “${files[0].name}”. Drop an image (JPEG, PNG, SVG), an MP4 video or an audio file (mp3, wav, m4a, aac, ogg, flac).`);
     }
   });
 }

@@ -101,6 +101,12 @@ const exporter = createExporter(
       const box = mediaBox(p.fit, mediaSourceA.aspect, w / h);
       return mediaSourceA.ensure(Math.max(box[0], box[1]) * h * p.scale);
     },
+    // MP4 clips: start at their start point, then decode the exact clip frame for every video frame.
+    beginVideo: () => mediaSourceA.clip?.beginExport(),
+    beforeFrame: async (dt) => {
+      if (renderModules.mediaA.enabled) await mediaSourceA.clip?.exportFrame(dt, renderModules.mediaA);
+    },
+    afterRender: () => mediaSourceA.clip?.endExport(),
   },
 );
 const audio = createAudioEngine(() => state.audio);
@@ -171,6 +177,8 @@ function frame(now: number) {
   // Scene transitions / auto-play (real time, on the beat), then LFOs + audio → controls.
   sceneEngine.update(realDt, signals.beatCount);
   updateModulation(dt, realDt);
+  // MP4 clip: play / speed / start–end loop, new frames to the GPU.
+  mediaSourceA.tick(renderModules.mediaA, state.output.paused);
 
   layout.apply(resolveFormat(state.format, gpuMax));
   resizeCanvas(canvas, state.output.renderScale);

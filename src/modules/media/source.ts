@@ -1,13 +1,20 @@
-// A picture file (JPEG / PNG / SVG) → a GPU texture. Everything stays on this computer.
+// A picture or clip file (JPEG / PNG / SVG / MP4) → a GPU texture. Everything stays on this computer.
+// MP4 clips are handled by video.ts (live player + frame-exact export decoding).
 // JPEG / PNG are decoded once (reduced to the GPU limit if huge). SVG is re-drawn at the size
 // it's being rendered at, so it stays sharp from the preview up to 8K / print exports.
 
-export const MEDIA_ACCEPT = '.jpg,.jpeg,.png,.svg,image/jpeg,image/png,image/svg+xml';
+import type { MediaParams } from './params';
+import { uploadTexture } from './upload';
+import { createVideoClip, type VideoClip } from './video';
 
-export type MediaKind = 'raster' | 'svg';
+export const MEDIA_ACCEPT = '.jpg,.jpeg,.png,.svg,.mp4,image/jpeg,image/png,image/svg+xml,video/mp4';
+const EMPTY = 'nothing loaded — load a JPEG, PNG, SVG or MP4 (or drop one on the window)';
 
-/** JPEG / PNG / SVG only (no PDF, by design). Returns null for anything else. */
+export type MediaKind = 'raster' | 'svg' | 'video';
+
+/** JPEG / PNG / SVG / MP4 only (no PDF, by design). Returns null for anything else. */
 export function mediaKind(f: File): MediaKind | null {
+  if (f.type === 'video/mp4' || /\.mp4$/i.test(f.name)) return 'video';
   if (f.type === 'image/svg+xml' || /\.svg$/i.test(f.name)) return 'svg';
   if (/^image\/(jpeg|png)$/.test(f.type) || /\.(jpe?g|png)$/i.test(f.name)) return 'raster';
   return null;
@@ -26,6 +33,10 @@ export interface MediaSource {
   want(longestPx: number): void;
   /** SVG: draw at this size and wait for it (before an export). */
   ensure(longestPx: number): Promise<void>;
+  /** The loaded MP4 clip, or null. */
+  readonly clip: VideoClip | null;
+  /** Live: keep the clip playing as the settings say (no-op for pictures). */
+  tick(p: MediaParams, paused: boolean): void;
 }
 
 /** Pixel budget for one SVG drawing (≈ 8192 × 4096). */
@@ -34,7 +45,8 @@ const MAX_PIXELS = 32 * 1024 * 1024;
 export function createMediaSource(gl: WebGL2RenderingContext, gpuMax: number): MediaSource {
   let texture: WebGLTexture | null = null;
   let aspect = 1;
-  let status = 'no image — load a JPEG, PNG or SVG (or drop one on the window)';
+  let status = EMPTY;
+  let clip: VideoClip | null = null;
   let svgImg: HTMLImageElement | null = null;
   let svgUrl: string | null = null;
   let svgSize = 0; // longest side the SVG is currently drawn at
@@ -44,15 +56,12 @@ export function createMediaSource(gl: WebGL2RenderingContext, gpuMax: number): M
 
   function upload(src: TexImageSource) {
     if (!texture) texture = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    uploadTexture(gl, texture, src);
+  }
+
+  function dropClip() {
+    clip?.dispose();
+    clip = null;
   }
 
   function dropSvg() {
@@ -107,13 +116,22 @@ export function createMediaSource(gl: WebGL2RenderingContext, gpuMax: number): M
     async load(f) {
       const kind = mediaKind(f);
       if (!kind) {
-        status = `not loaded: “${f.name}” — Media takes JPEG, PNG or SVG only`;
+        status = `not loaded: “${f.name}” — Media takes JPEG, PNG, SVG or MP4 only`;
         return;
       }
       const my = ++token;
       status = `loading ${f.name}…`;
       try {
-        if (kind === 'raster') {
+        if (kind === 'video') {
+          if (!texture) texture = gl.createTexture()!;
+          const c = await createVideoClip(gl, f, texture, gpuMax);
+          if (my !== token) return c.dispose();
+          dropSvg();
+          dropClip();
+          clip = c;
+          aspect = c.aspect;
+          status = `${f.name} · MP4 ${c.info}`;
+        } else if (kind === 'raster') {
           let bmp = await createImageBitmap(f, { premultiplyAlpha: 'none' });
           const { width, height } = bmp;
           const fit = Math.min(1, gpuMax / Math.max(width, height));
@@ -129,6 +147,7 @@ export function createMediaSource(gl: WebGL2RenderingContext, gpuMax: number): M
           }
           if (my !== token) return bmp.close();
           dropSvg();
+          dropClip();
           aspect = width / height;
           upload(bmp);
           bmp.close();
@@ -142,6 +161,7 @@ export function createMediaSource(gl: WebGL2RenderingContext, gpuMax: number): M
           const a = await svgAspect(f, img);
           if (my !== token) return URL.revokeObjectURL(url);
           dropSvg();
+          dropClip();
           svgUrl = url;
           svgImg = img;
           aspect = a;
@@ -156,10 +176,18 @@ export function createMediaSource(gl: WebGL2RenderingContext, gpuMax: number): M
     clear() {
       token++;
       dropSvg();
+      dropClip();
       if (texture) gl.deleteTexture(texture);
       texture = null;
       aspect = 1;
-      status = 'no image — load a JPEG, PNG or SVG (or drop one on the window)';
+      status = EMPTY;
+    },
+
+    get clip() {
+      return clip;
+    },
+    tick(p, paused) {
+      clip?.tick(p, paused);
     },
 
     want(longestPx) {

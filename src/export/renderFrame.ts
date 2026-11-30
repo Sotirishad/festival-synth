@@ -7,8 +7,12 @@ import presentSrc from '../gl/present.glsl?raw';
 import type { AppState } from '../state/state';
 
 export interface FrameRenderer {
-  /** Pixels as RGBA, top row first (ready for ImageData / encoders). */
+  /** Pixels as RGBA, top row first (ready for ImageData / encoders). prepare + draw. */
   render(ctx: FrameContext): Uint8ClampedArray<ArrayBuffer>;
+  /** Step scenes / LFOs / modulation to this frame (before anything async, e.g. decoding a video frame). */
+  prepare(ctx: FrameContext): void;
+  /** Draw the chain and read the pixels back. */
+  draw(ctx: FrameContext): Uint8ClampedArray<ArrayBuffer>;
 }
 
 /** `renderState` = the state the picture is drawn from (includes audio modulation, so exports match the screen). */
@@ -38,9 +42,15 @@ export function createFrameRenderer(
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
   }
 
-  return {
+  const renderer: FrameRenderer = {
     render(ctx) {
+      renderer.prepare(ctx);
+      return renderer.draw(ctx);
+    },
+    prepare(ctx) {
       prepare?.(ctx);
+    },
+    draw(ctx) {
       const image = chain.render(ctx, renderState());
       ensureSize(ctx.width, ctx.height);
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
@@ -60,4 +70,5 @@ export function createFrameRenderer(
       return out;
     },
   };
+  return renderer;
 }

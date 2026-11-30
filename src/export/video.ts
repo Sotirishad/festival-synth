@@ -19,6 +19,8 @@ export interface VideoJob {
   isCancelled(): boolean;
   /** Called before frame i is drawn; t = seconds since the start of the video. */
   onFrame?(i: number, t: number): void;
+  /** After modulation is stepped, before drawing: async work for this frame (e.g. decode a video clip frame). */
+  beforeDraw?(dt: number): Promise<void>;
   /** MP4 only: audio to put in the file, starting with frame 1. */
   soundtrack?: AudioBuffer;
 }
@@ -27,14 +29,16 @@ export class ExportCancelled extends Error {}
 
 const nextTick = () => new Promise((r) => setTimeout(r, 0));
 
-function* frames(job: VideoJob) {
+async function* frames(job: VideoJob) {
   const total = Math.max(1, Math.round(job.duration * job.fps));
   const dt = 1 / job.fps;
   for (let i = 0; i < total; i++) {
     if (job.isCancelled()) throw new ExportCancelled();
     job.onFrame?.(i, i * dt);
     const ctx = { time: job.startTime + (i + 1) * dt, dt, width: job.width, height: job.height };
-    yield { i, total, pixels: job.renderer.render(ctx) };
+    job.renderer.prepare(ctx);
+    await job.beforeDraw?.(dt);
+    yield { i, total, pixels: job.renderer.draw(ctx) };
   }
 }
 
@@ -69,7 +73,7 @@ export async function encodeMp4(job: VideoJob): Promise<Uint8Array> {
   }
 
   try {
-    for (const f of frames(job)) {
+    for await (const f of frames(job)) {
       c2d.putImageData(new ImageData(f.pixels, job.width, job.height), 0, 0);
       await source.add(f.i / job.fps, 1 / job.fps);
       job.onProgress(f.i + 1, f.total);
@@ -85,7 +89,7 @@ export async function encodeMp4(job: VideoJob): Promise<Uint8Array> {
 export async function encodeGif(job: VideoJob, colours: number): Promise<Uint8Array> {
   const gif = GIFEncoder();
   const delay = Math.round(1000 / job.fps);
-  for (const f of frames(job)) {
+  for await (const f of frames(job)) {
     const palette = quantize(f.pixels, colours);
     gif.writeFrame(applyPalette(f.pixels, palette), job.width, job.height, { palette, delay, repeat: 0 });
     job.onProgress(f.i + 1, f.total);
