@@ -13,6 +13,10 @@ import { createRibbons } from './modules/ribbons/module';
 import { createColorMix } from './modules/colorMix/module';
 import { createKeyer } from './modules/keyer/module';
 import { createSolarize } from './modules/solarize/module';
+import { createTypography } from './modules/typography/module';
+import { useFontFiles } from './modules/typography/controls';
+import { isFontFile } from './modules/typography/fonts';
+import { registerDrop, toast } from './ui/dropFiles';
 import { createRealMode } from './modules/realMode/module';
 import { createMediaSlots } from './modules/media/slots';
 import { state } from './state/state';
@@ -29,7 +33,7 @@ import { createLfoEngine } from './mod/lfo';
 import { createTriggerEngine, makeTrigger } from './mod/triggers';
 import { createSceneEngine, type SceneEngine } from './scenes/engine';
 import * as modTargets from './mod/targets';
-import { makeRoute } from './mod/types';
+import { makeRoute, type ModSource } from './mod/types';
 import { buildSources } from './mod/types';
 import type { FrameContext } from './engine/types';
 import type { AppState } from './state/state';
@@ -51,6 +55,26 @@ const gpuMax = Math.min(8192, gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParame
 const oscPair = createOscillatorPair(gl, () => renderModules);
 // Media A / B: your pictures and clips (sets of up to 16). Media A's clip sound feeds "video sound".
 const media = createMediaSlots(gl, gpuMax, () => audio, () => panel?.rebuild());
+/** "Add suggested sound routes" buttons: add these routes, skipping ones you already have. */
+function suggestRoutes(list: readonly (readonly [ModSource, string, number])[]) {
+  for (const [source, target, amount] of list) {
+    if (!state.mod.routes.some((r) => r.source === source && r.target === target)) state.mod.routes.push(makeRoute({ source, target, amount }));
+  }
+  panel?.rebuild();
+}
+const typoHooks = {
+  addRoutes: () => suggestRoutes([['lows', 'typography.scale', 0.15], ['beat', 'typography.bounce', 0.5], ['mids', 'typography.sway', 0.2], ['highs', 'typography.tracking', 0.15]]),
+  rebuild: () => panel?.rebuild(),
+};
+const typography = createTypography(gl, typoHooks);
+// Dropped font files go to Typography (and switch it on).
+registerDrop('fonts', {
+  accepts: isFontFile,
+  use: (files) => {
+    state.modules.typography.enabled = true;
+    void useFontFiles(state.modules.typography, files, typoHooks).then((m) => toast(`Typography: ${m}`));
+  },
+});
 const chain = createChain(gl, [
   ...media.modules,
   ...oscPair.modules,
@@ -59,15 +83,10 @@ const chain = createChain(gl, [
   createStairs(gl),
   createRibbons(gl, oscPair),
   createColorMix(gl),
+  typography,
   createKeyer(gl),
-  // Suggested sound routes for Solarize: lows → amount, highs → line width, mids → phase (skips ones you already have).
   createSolarize(gl, {
-    addRoutes: () => {
-      for (const [source, target, amount] of [['lows', 'solarize.amount', 0.35], ['highs', 'solarize.lineWidth', 0.25], ['mids', 'solarize.phase', 0.3]] as const) {
-        if (!state.mod.routes.some((r) => r.source === source && r.target === target)) state.mod.routes.push(makeRoute({ source, target, amount }));
-      }
-      panel?.rebuild();
-    },
+    addRoutes: () => suggestRoutes([['lows', 'solarize.amount', 0.35], ['highs', 'solarize.lineWidth', 0.25], ['mids', 'solarize.phase', 0.3]]),
   }),
   createEncoder(gl),
   createBreak(gl),
@@ -104,7 +123,10 @@ const exporter = createExporter(
       }
     },
     // SVG pictures: draw them sharp at the export size before the first frame.
-    beforeRender: (w, h) => media.beforeRender(renderModules, w, h),
+    // Fonts: the font and every letter are loaded before the first frame.
+    beforeRender: async (w, h) => {
+      await Promise.all([media.beforeRender(renderModules, w, h), typography.ready(renderModules.typography), typography.ready(state.modules.typography)]);
+    },
     // MP4 clips: start at their start point, then decode the exact clip frame for every video frame.
     beginVideo: () => media.beginVideo(),
     beforeFrame: (dt, syncTime) => {

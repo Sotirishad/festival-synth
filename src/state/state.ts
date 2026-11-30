@@ -19,6 +19,7 @@ import { encoderDefaults, type EncoderParams } from '../modules/encoder/params';
 import { realModeDefaults, type RealModeParams } from '../modules/realMode/params';
 import { oscillatorDefaults, type OscillatorParams } from '../modules/oscillator/params';
 import { mediaDefaults, type MediaParams } from '../modules/media/params';
+import { typographyDefaults, type TypographyParams } from '../modules/typography/params';
 import { solarizeDefaults, type SolarizeParams } from '../modules/solarize/params';
 import type { TapId } from '../modules/common/taps';
 
@@ -26,7 +27,7 @@ import type { TapId } from '../modules/common/taps';
 export type PatchInput = 'chain' | 'black' | TapId;
 
 /** Default chain order (the patchable modules; Encoder, Break, Glitch, Real mode always follow). Media A and B first, so every module can use the pictures.. */
-export const DEFAULT_ORDER: TapId[] = ['mediaA', 'mediaB', 'oscA', 'oscB', 'shapeA', 'shapeB', 'stairs', 'ribbons', 'colorMix', 'keyer', 'solarize'];
+export const DEFAULT_ORDER: TapId[] = ['mediaA', 'mediaB', 'oscA', 'oscB', 'shapeA', 'shapeB', 'stairs', 'ribbons', 'colorMix', 'typography', 'keyer', 'solarize'];
 
 export interface AppState {
   /** Artwork size: preset, orientation, DPI/PPI, bleed. */
@@ -68,6 +69,8 @@ export interface AppState {
     stairs: StairsParams;
     ribbons: RibbonsParams;
     colorMix: ColorMixParams;
+    /** Live text (after Color mix in the default patch, off by default). */
+    typography: TypographyParams;
     keyer: KeyerParams;
     /** Sabattier / solarisation (last in the default patch, off by default). */
     solarize: SolarizeParams;
@@ -108,6 +111,7 @@ export const defaultState = (): AppState => ({
     stairs: stairsDefaults(),
     ribbons: ribbonsDefaults(),
     colorMix: colorMixDefaults(),
+    typography: typographyDefaults(),
     keyer: keyerDefaults(),
     solarize: solarizeDefaults(),
     encoder: encoderDefaults(),

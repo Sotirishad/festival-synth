@@ -15,6 +15,7 @@ typography, high-res export, presets, and sharing with a collaborator. Used to b
 | Ribbons | Picks a brightness window (center/span), stretches it into a ramp; outputs ramp up/down, key, D0–D2 bits or bits → RGB (8 flat colours) | output, bit order, center, span, sweep, repeat, softness, outside (black/original/white), enable (always / osc A / osc B) + invert (EN̄), invert, level, mix |
 | Stairs | Cuts each colour channel of the incoming image into N bands | mode (steps / ramps / folds / lines), steps 1–256, phase, flow, gain, offset, smooth, line width, anti-alias, invert, level, mix |
 | Color mix | Colours the incoming picture: palette gradient map (2–5 colour stops), rainbow, or RGB matrix (Matrix Mixer) | mode, colours c1–c5 + count, blend smooth/hard, repeat, shift, flow, keep brightness, 3×3 matrix, hue, saturation, contrast, brightness, mix |
+| Typography (patchable, after Color mix in the default patch, off by default) | Live text over everything above it: curated built-in fonts, uploaded font files, system fonts; drawn at the render size (crisp at any export size). Clean Motion (scale pulse, bounce, sway, tracking; paths straight / wave / orbit / follow a tap) and, from Phase 4 · 2, Break mode (pixel / scanline shatter, video displacement, sound slice / RGB fracture). See §4 | text, font, size, tracking, leading, align, x, y, rotation, bold, italic, fill / outline, outline width, colours · motion: scale, bounce, sway, tracking, path, path amount, path speed, follow source · mix |
 | Solarize (patchable, last in the default patch, off by default) | Darkroom Sabattier effect on everything above it (Media A/B, oscillators, shapes…): tones past a threshold reverse; Mackie lines trace the contour where they reverse (bright halo like a solarised print, or a dark line); colour as mono silver, the picture's own colours (per-channel = psychedelic), or a duotone gradient. One-click presets: Sabattier Silver, Mackie Line, Acid Contour, Negative Pulse, Chrome Fold (+ "add suggested sound routes") | curve: threshold, amount, folds, phase, drift, softness, per channel · lines: Mackie lines, width, glow, strength, colour mode + colour · colour: mode, shadow / highlight colours, contrast, brightness, negative · mix |
 | Keyer (FKG3) | Cuts the incoming picture (foreground) into a background, using a key from any picture | background (black / white / colour / tap of an earlier module), key from (foreground / background / tap), key mode (brightness / red / green / blue / colour), key colour, threshold, softness, invert key, view (composite / key matte), mix |
 | Encoder (ESG3, fixed output stage) | Builds R, G, B from separate sources ("cables"), each with contrast (gain) and brightness (offset); then master finishing. Neutral and on by default | per channel: source (incoming / incoming brightness / tap / off), contrast −4…4, brightness ±1 · master: monochrome, contrast, brightness, gamma, saturation |
@@ -75,11 +76,22 @@ Inputs: image files (Media A, Phase 3 · 1) · MP4 video (Media A, Phase 3 · 2)
   level → Keyer threshold, pitch → hue.
 
 ## 4. Typography
-- Text input, font upload (incl. variable fonts), size, tracking, leading, alignment
-- Text is rendered to a texture and enters the chain like any other layer (can be keyed, coloured, modulated)
-- Reactive effects: size/weight pulse, displacement/movement path, **break into pixels**
-  (louder / higher frequency = more breakup), slice, scatter, stairs on glyphs
-- Text can also be a modulation *source* (its mask drives other modules)
+A toggleable **Typography** module in the rack (`src/modules/typography/`), patchable like any other module:
+text over (or mixed with) everything above it, tappable by the Keyer / Encoder, every control a mod / trigger / scene target.
+- **Text & fonts**: live multi-line text; font picker with a curated built-in library (bundled, works offline),
+  **upload** .ttf / .otf / .woff / .woff2 (button or drag & drop, kept on this computer like media), and a
+  **system font** button (browser Local Font Access where available; otherwise type a family name, with a clear
+  message and a fallback font). Variable fonts are supported.
+- **Styling**: size (frame fraction), tracking, leading, alignment, position, rotation, Regular / Bold, Italic,
+  Fill / Outline (outline width), fill + outline colours, mix mode.
+- **Rendering**: text is drawn at the size being rendered (preview or export), so letters stay sharp up to 4K / A-size print.
+- **Clean Motion mode** (letterforms stay crisp): scale pulse, bounce, sway, tracking breathe — moved by audio
+  routes ("add suggested sound routes": lows → scale, beat → bounce, mids → sway, highs → tracking) — and paths:
+  straight, wave, orbit, or **follow Oscillator A** (or any tap), with path speed.
+- **Break mode** (Tasks 2–3): Pixel / Scanline shatter (+ scatter), Video displacement (warped or masked by Media A /
+  upstream taps), Sound slice / RGB fracture; louder / higher = more breakup; beat triggers switch styles.
+  "Stairs on glyphs" = patch the Stairs module after Typography.
+- Text can also be a modulation *source* (its mask drives other modules) (Task 4).
 
 ## 5. Output & export
 - **Format** (top of the panel, decides the artwork's shape before you design):

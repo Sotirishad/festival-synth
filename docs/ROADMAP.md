@@ -55,10 +55,19 @@ dark contour where the reversal happens), duotone colour, one-click looks, and e
       "add suggested sound routes"; all controls are mod / trigger / scene targets
 
 ## Phase 4 — Typography
-- [ ] Text layer rendered to texture, font upload
-- [ ] Size/weight/position as modulatable params
-- [ ] Pixel-break / slice / scatter effects driven by audio
-- [ ] Text as a modulation source
+A toggleable **Typography** module in the rack: live text over Media A and the synth modules, with crisp letterforms
+in a Clean Motion mode and a Break mode where sound and video tear the text apart.
+- [x] 1. Typography module · font library, styling & Clean Motion: live text (multi-line), font picker (curated
+      built-in fonts + upload .ttf / .otf / .woff / .woff2 + system-font button with fallback), size, tracking,
+      leading, alignment, position, Regular / Bold, Italic, Fill / Outline, colours, mix; text rendered at the
+      render size (crisp in 4K / print); Clean Motion: scale pulse, bounce, sway, tracking (via audio routes +
+      "add suggested sound routes") and paths (straight / wave / orbit / follow Oscillator A or any tap);
+      all controls are mod / trigger / scene targets
+      *(was: "text layer rendered to texture, font upload" + "size/weight/position as modulatable params")*
+- [ ] 2. Break mode · Pixel / Scanline shatter (+ scatter): louder / higher = more breakup; break targets + beat triggers
+- [ ] 3. Break mode · Video displacement (text warped or masked by Media A / any tap) and Sound slice / RGB fracture
+      *(was: "pixel-break / slice / scatter effects driven by audio", split over Tasks 2–3)*
+- [ ] 4. Text as a modulation source (its mask drives other modules)
 
 ## Phase 5 — Export
 - [x] Artwork formats (digital + print presets, orientation, DPI/PPI, bleed) — Format section at top of panel

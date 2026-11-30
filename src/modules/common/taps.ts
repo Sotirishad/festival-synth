@@ -11,6 +11,7 @@ export const TAP_SOURCES = {
   stairs: 'Stairs',
   ribbons: 'Ribbons',
   colorMix: 'Color mix',
+  typography: 'Typography',
   keyer: 'Keyer',
   solarize: 'Solarize',
 } as const;
