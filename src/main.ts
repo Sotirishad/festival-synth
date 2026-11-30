@@ -17,6 +17,7 @@ import { createTypography } from './modules/typography/module';
 import { useFontFiles } from './modules/typography/controls';
 import { isFontFile } from './modules/typography/fonts';
 import { registerDrop, toast } from './ui/dropFiles';
+import type { TapId } from './modules/common/taps';
 import { createRealMode } from './modules/realMode/module';
 import { createMediaSlots } from './modules/media/slots';
 import { state } from './state/state';
@@ -68,9 +69,13 @@ const typoHooks = {
     if (!state.triggers.some((t) => t.target === 'typography.pattern')) {
       state.triggers.push(makeTrigger({ action: 'random', target: 'typography.pattern', when: 'beat' }));
     }
-    suggestRoutes([['level', 'typography.breakAmount', 0.6], ['highs', 'typography.scatter', 0.4], ['lows', 'typography.pieceSize', 0.3]]);
+    suggestRoutes([['level', 'typography.breakAmount', 0.6], ['highs', 'typography.scatter', 0.4], ['lows', 'typography.pieceSize', 0.3], ['mids', 'typography.rgbSplit', 0.3]]);
   },
   rebuild: () => panel?.rebuild(),
+  tapReady: (id: TapId) => {
+    const order = renderPatch.order;
+    return renderModules[id].enabled && order.indexOf(id) >= 0 && order.indexOf(id) < order.indexOf('typography');
+  },
 };
 const typography = createTypography(gl, typoHooks);
 // Dropped font files go to Typography (and switch it on).

@@ -11,8 +11,11 @@ export type TypoStyle = 'fill' | 'outline' | 'both';
 export type TypoPath = 'straight' | 'wave' | 'orbit' | 'follow';
 /** clean = crisp letters; break = the letters shatter (style below). */
 export type TypoMode = 'clean' | 'break';
-/** pixel = square blocks; scanline = thin horizontal lines sliding sideways. (Task 3 adds more.) */
-export type BreakStyle = 'pixel' | 'scanline';
+/** pixel = square blocks; scanline = thin lines sliding sideways; video = warped / masked by a picture;
+ *  slice = bands that jump, each with its own RGB split. */
+export type BreakStyle = 'pixel' | 'scanline' | 'video' | 'slice';
+/** warp = the picture bends the letters; mask = letters only where the picture is bright; both. */
+export type VideoMode = 'warp' | 'mask' | 'both';
 export type ScatterDir = 'both' | 'sideways' | 'updown';
 
 export interface TypographyParams extends ModuleParams {
@@ -78,6 +81,15 @@ export interface TypographyParams extends ModuleParams {
   jitter: number;
   /** Shatter pattern 1–8 (a dropdown, so triggers can pick a new one on the beat). */
   pattern: number;
+  /** Video displacement: which picture moves / cuts the text. */
+  videoSource: TapId;
+  videoMode: VideoMode;
+  /** Mask: brightness where the letters are cut. */
+  maskThreshold: number;
+  /** Mask: show the letters on the dark side instead. */
+  maskInvert: boolean;
+  /** Red, green and blue pulled apart (0–1 → up to 5 % of the frame height). Works in every break style. */
+  rgbSplit: number;
   mixMode: MixMode;
   mixAmount: number;
 }
@@ -119,9 +131,15 @@ export const typographyDefaults = (): TypographyParams => ({
   gaps: 0.3,
   jitter: 0,
   pattern: 1,
+  videoSource: 'mediaA',
+  videoMode: 'warp',
+  maskThreshold: 0.5,
+  maskInvert: false,
+  rgbSplit: 0,
   mixMode: 'replace',
   mixAmount: 1,
 });
 
 export const SCATTER_DIR_INDEX: Record<ScatterDir, number> = { both: 0, sideways: 1, updown: 2 };
-export const BREAK_STYLE_INDEX: Record<BreakStyle, number> = { pixel: 0, scanline: 1 };
+export const BREAK_STYLE_INDEX: Record<BreakStyle, number> = { pixel: 0, scanline: 1, video: 2, slice: 3 };
+export const VIDEO_MODE_INDEX: Record<VideoMode, number> = { warp: 0, mask: 1, both: 2 };

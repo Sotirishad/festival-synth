@@ -21,6 +21,7 @@ uniform vec3 uFill, uOutline;
 uniform int uMode;           // 0 clean, 1 break
 uniform int uMixMode;
 uniform float uMixAmount;
+uniform float uRgbSplit;     // break mode: 0–1 → up to 5 % of the frame height
 
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
 
@@ -36,12 +37,25 @@ vec2 maskAt(vec2 uv) {
 
 #include "break"
 
-void main() {
-  vec3 inCol = texture(uIn, vUv).rgb;
-  vec2 m = uMode == 1 ? breakMask(vUv) : maskAt(vUv);
+// The picture with the letters (mask m) mixed over it — only where the letters are.
+vec3 composite(vec3 inCol, vec2 m) {
   float a = max(m.r, m.g);
   // Outline on top of the fill; mask values are coverage, so edges stay anti-aliased.
   vec3 o = a > 0.0 ? (uOutline * m.g + uFill * m.r * (1.0 - m.g)) / max(a, 1e-4) : vec3(0.0);
-  vec3 mixed = mixWith(inCol, clamp(o, 0.0, 1.0), uMixMode, uMixAmount);
-  fragColor = vec4(mix(inCol, mixed, a), 1.0);
+  return mix(inCol, mixWith(inCol, clamp(o, 0.0, 1.0), uMixMode, uMixAmount), a);
+}
+
+void main() {
+  vec3 inCol = texture(uIn, vUv).rgb;
+  vec2 m = uMode == 1 ? breakMask(vUv) : maskAt(vUv);
+  vec3 col = composite(inCol, m);
+  if (uMode == 1 && uRgbSplit > 0.0) {
+    // RGB split: red sees the letters moved one way, blue the other, green stays.
+    vec2 d = splitDir(vUv) * uRgbSplit * 0.05 * vec2(1.0 / aspectRatio(), 1.0);
+    if (d != vec2(0.0)) {
+      col.r = composite(inCol, breakMask(vUv - d)).r;
+      col.b = composite(inCol, breakMask(vUv + d)).b;
+    }
+  }
+  fragColor = vec4(col, 1.0);
 }

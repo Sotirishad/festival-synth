@@ -4,7 +4,7 @@ import type { FolderApi } from 'tweakpane';
 import { addCurvedSlider } from '../../ui/curvedSlider';
 import { toast } from '../../ui/dropFiles';
 import { addMixControls } from '../common/mix';
-import { tapOptions } from '../common/taps';
+import { tapOptions, type TapId } from '../common/taps';
 import { addBreakControls } from './breakControls';
 import { FONT_ACCEPT, fonts } from './fonts';
 import type { TypographyParams } from './params';
@@ -12,8 +12,10 @@ import type { TypographyParams } from './params';
 export interface TypographyHooks {
   /** Add the suggested sound routes (lows → scale, beat → bounce, mids → sway, highs → tracking). */
   addRoutes(): void;
-  /** Break mode: level → amount, highs → scatter, lows → piece size + "every beat → random pattern". */
+  /** Break mode: level → amount, highs → scatter, lows → piece size, mids → RGB split + "every beat → random pattern". */
   addBreakRoutes(): void;
+  /** Is this picture on and above Typography in the patch? */
+  tapReady(id: TapId): boolean;
   /** Rebuild the panel (the font list changed). */
   rebuild(): void;
 }
@@ -142,7 +144,7 @@ export function addTypographyControls(folder: FolderApi, p: TypographyParams, ho
   const speed = addCurvedSlider(pa, p, 'pathSpeed', { curve: 'signed', max: 4, label: 'speed /s' });
   const tilt = pa.addBinding(p, 'pathTilt', { label: 'letters tilt' });
 
-  addBreakControls(folder, p, hooks.addBreakRoutes);
+  addBreakControls(folder, p, hooks);
   addMixControls(folder, p);
 
   const update = () => {

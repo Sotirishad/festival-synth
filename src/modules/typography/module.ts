@@ -10,14 +10,14 @@ import { hexToRgb } from '../colorMix/params';
 import { addTypographyControls, type TypographyHooks } from './controls';
 import { createTextMask } from './draw';
 import { fonts } from './fonts';
-import { BREAK_STYLE_INDEX, SCATTER_DIR_INDEX, type TypographyParams } from './params';
+import { BREAK_STYLE_INDEX, SCATTER_DIR_INDEX, VIDEO_MODE_INDEX, type TypographyParams } from './params';
 import breakLib from './break.glsl?raw';
 import shaderSrc from './shader.glsl?raw';
 
 const UNIFORMS = [
   'uIn', 'uMask', 'uFollow', 'uFollowOn', 'uFollowAmount', 'uRowY', 'uFill', 'uOutline', 'uMixMode', 'uMixAmount',
   'uMode', 'uResolution', 'uBreakStyle', 'uBreakAmount', 'uPieceSize', 'uScatter', 'uScatterDir', 'uDropout',
-  'uPixelate', 'uGaps', 'uSeed',
+  'uPixelate', 'uGaps', 'uSeed', 'uVideo', 'uVideoOn', 'uVideoMode', 'uMaskThreshold', 'uMaskInvert', 'uRgbSplit',
 ] as const;
 
 export type TypographyModule = VideoModule<TypographyParams> & {
@@ -79,6 +79,14 @@ export function createTypography(gl: WebGL2RenderingContext, hooks: TypographyHo
       gl.uniform1f(u.uPixelate, p.pixelate);
       gl.uniform1f(u.uGaps, p.gaps);
       gl.uniform1f(u.uSeed, (Math.round(p.pattern) * 97 + Math.floor(jitterClock)) % 1000);
+      // Video displacement: the tapped picture (missing if it's off or later in the patch → no effect).
+      const videoTex = p.mode === 'break' && p.breakStyle === 'video' ? inputs[p.videoSource] : undefined;
+      bindTexture(gl, 3, videoTex ?? inputs.black, u.uVideo);
+      gl.uniform1f(u.uVideoOn, videoTex ? 1 : 0);
+      gl.uniform1i(u.uVideoMode, VIDEO_MODE_INDEX[p.videoMode]);
+      gl.uniform1f(u.uMaskThreshold, p.maskThreshold);
+      gl.uniform1f(u.uMaskInvert, p.maskInvert ? 1 : 0);
+      gl.uniform1f(u.uRgbSplit, p.rgbSplit);
       drawFullscreen(gl);
     },
     addControls(folder, p) {
