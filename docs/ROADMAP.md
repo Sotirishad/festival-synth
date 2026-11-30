@@ -46,6 +46,14 @@ and it exports at full quality. Only JPEG, PNG, SVG and MP4 are accepted; PDF is
 - [x] 4. Media B + media sets: a second slot, and several images/clips per slot that triggers or scenes can step
       through (next / random image on the beat)
 
+## Phase 3b — Solarize (extra module, requested after Phase 3)
+A darkroom **Sabattier / solarisation** module in the patch: partial tone reversal, Mackie lines (the bright halo or
+dark contour where the reversal happens), duotone colour, one-click looks, and every control movable by sound.
+- [x] 1. Solarize module: WebGL tone-reversal curve (threshold, amount, folds, phase / drift, per-channel), Mackie lines
+      (edge along the reversal contour, width in frame fractions, glow, white / black / colour), colour (mono / keep /
+      duotone), mix; one-click presets (Sabattier Silver, Mackie Line, Acid Contour, Negative Pulse, Chrome Fold) +
+      "add suggested sound routes"; all controls are mod / trigger / scene targets
+
 ## Phase 4 — Typography
 - [ ] Text layer rendered to texture, font upload
 - [ ] Size/weight/position as modulatable params

@@ -12,6 +12,7 @@ import { createStairs } from './modules/stairs/module';
 import { createRibbons } from './modules/ribbons/module';
 import { createColorMix } from './modules/colorMix/module';
 import { createKeyer } from './modules/keyer/module';
+import { createSolarize } from './modules/solarize/module';
 import { createRealMode } from './modules/realMode/module';
 import { createMediaSlots } from './modules/media/slots';
 import { state } from './state/state';
@@ -59,6 +60,15 @@ const chain = createChain(gl, [
   createRibbons(gl, oscPair),
   createColorMix(gl),
   createKeyer(gl),
+  // Suggested sound routes for Solarize: lows → amount, highs → line width, mids → phase (skips ones you already have).
+  createSolarize(gl, {
+    addRoutes: () => {
+      for (const [source, target, amount] of [['lows', 'solarize.amount', 0.35], ['highs', 'solarize.lineWidth', 0.25], ['mids', 'solarize.phase', 0.3]] as const) {
+        if (!state.mod.routes.some((r) => r.source === source && r.target === target)) state.mod.routes.push(makeRoute({ source, target, amount }));
+      }
+      panel?.rebuild();
+    },
+  }),
   createEncoder(gl),
   createBreak(gl),
   createGlitch(gl),

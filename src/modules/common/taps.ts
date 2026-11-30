@@ -12,6 +12,7 @@ export const TAP_SOURCES = {
   ribbons: 'Ribbons',
   colorMix: 'Color mix',
   keyer: 'Keyer',
+  solarize: 'Solarize',
 } as const;
 export type TapId = keyof typeof TAP_SOURCES;
 

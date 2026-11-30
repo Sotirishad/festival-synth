@@ -19,13 +19,14 @@ import { encoderDefaults, type EncoderParams } from '../modules/encoder/params';
 import { realModeDefaults, type RealModeParams } from '../modules/realMode/params';
 import { oscillatorDefaults, type OscillatorParams } from '../modules/oscillator/params';
 import { mediaDefaults, type MediaParams } from '../modules/media/params';
+import { solarizeDefaults, type SolarizeParams } from '../modules/solarize/params';
 import type { TapId } from '../modules/common/taps';
 
 /** What plugs into a module's input jack: the previous module, nothing, or an earlier module (tap). */
 export type PatchInput = 'chain' | 'black' | TapId;
 
 /** Default chain order (the patchable modules; Encoder, Break, Glitch, Real mode always follow). Media A and B first, so every module can use the pictures.. */
-export const DEFAULT_ORDER: TapId[] = ['mediaA', 'mediaB', 'oscA', 'oscB', 'shapeA', 'shapeB', 'stairs', 'ribbons', 'colorMix', 'keyer'];
+export const DEFAULT_ORDER: TapId[] = ['mediaA', 'mediaB', 'oscA', 'oscB', 'shapeA', 'shapeB', 'stairs', 'ribbons', 'colorMix', 'keyer', 'solarize'];
 
 export interface AppState {
   /** Artwork size: preset, orientation, DPI/PPI, bleed. */
@@ -68,6 +69,8 @@ export interface AppState {
     ribbons: RibbonsParams;
     colorMix: ColorMixParams;
     keyer: KeyerParams;
+    /** Sabattier / solarisation (last in the default patch, off by default). */
+    solarize: SolarizeParams;
     /** Fixed output stage: builds R/G/B from separate sources; neutral by default. */
     encoder: EncoderParams;
     /** Fixed stage: pixelate + slice (neutral by default, driven by triggers / routes). */
@@ -106,6 +109,7 @@ export const defaultState = (): AppState => ({
     ribbons: ribbonsDefaults(),
     colorMix: colorMixDefaults(),
     keyer: keyerDefaults(),
+    solarize: solarizeDefaults(),
     encoder: encoderDefaults(),
     break: breakDefaults(),
     glitch: glitchDefaults(),
