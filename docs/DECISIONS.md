@@ -115,3 +115,4 @@
   Measured with the test signal:
   - Between hits the signals drop to 0.05–0.14, and silence = 0.
   - With the new amounts, level → Color mix shift moves 0.07–0.49 (was 0.12–0.30) and mids → Solarize phase moves 0.04–0.58 (was 0.17–0.28).
+- 2026-12-02: **Break slice direction** (`sliceDir`: vertical / horizontal / both, default vertical). Horizontal rows use their own dice (seed + 503), so they don't mirror the columns. *both* slides the columns first, then the rows. It's a dropdown, so triggers can step it on the beat (verified: "next" cycles all 3). Vertical gives exactly the old picture (fingerprint 1204133067 before and after, on a fresh page; Break's own clock moves the slice pattern, so fingerprints must be taken on a freshly loaded page). Slice 0 = untouched in every direction.
