@@ -102,11 +102,12 @@ export function createAnalysis() {
       const hz = freqDb ? dominantHz(freqDb, sampleRate) : 0;
 
       // Band loudness → 0–1: auto-range (recent quiet point … peak) or fixed (−60 dB … 0 dB),
-      // times sensitivity and the band's gain, then smoothed by attack / release.
+      // times sensitivity and the band's gain, shaped by punch, then smoothed by attack / release.
       const sens = s.sensitivity ?? 1;
       const to01 = (key: keyof typeof range, v: number, gain: number) => {
         const x = range[key](v, dt, s.adaptTime ?? 4); // always runs, so switching auto-range on is instant
-        return Math.min(1, (s.autoRange === false ? norm(v, -60, 60) : x) * gain * sens);
+        const y = Math.min(1, (s.autoRange === false ? norm(v, -60, 60) : x) * gain * sens);
+        return y ** (1 + 2 * (s.punch ?? 0)); // punch: quiet parts sink towards 0, full hits stay at 1
       };
       out.lows = follow(out.lows, to01('lows', lowDb, s.lowsGain), dt, s.lowsAttack, s.lowsRelease);
       out.mids = follow(out.mids, to01('mids', midDb, s.midsGain), dt, s.midsAttack, s.midsRelease);

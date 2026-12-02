@@ -8,6 +8,8 @@ export interface AudioSettings {
   source: AudioSource;
   /** Boosts every band at once (×0.25 … ×4), on top of each band's own gain. */
   sensitivity: number;
+  /** 0 = plain · 1 = only the strongest hits move things (quiet parts sink towards 0). */
+  punch: number;
   /** On: each band learns the music's recent quiet point and peak and swings 0–1 between them. Off: fixed −60…0 dB. */
   autoRange: boolean;
   /** Auto-range: how many seconds it takes to adapt to louder / quieter music. */
@@ -34,14 +36,15 @@ export interface AudioSettings {
 export const audioDefaults = (): AudioSettings => ({
   source: 'off',
   sensitivity: 1,
+  punch: 0.5,
   autoRange: true,
   adaptTime: 4,
   lowMid: 250,
   midHigh: 4000,
-  lowsGain: 1, lowsAttack: 10, lowsRelease: 250,
-  midsGain: 1, midsAttack: 20, midsRelease: 300,
-  highsGain: 1, highsAttack: 5, highsRelease: 200,
-  levelGain: 1, levelAttack: 20, levelRelease: 400,
+  lowsGain: 1, lowsAttack: 10, lowsRelease: 120,
+  midsGain: 1, midsAttack: 20, midsRelease: 150,
+  highsGain: 1, highsAttack: 5, highsRelease: 100,
+  levelGain: 1, levelAttack: 20, levelRelease: 200,
   beatSensitivity: 0.5,
   bpm: 120,
   volume: 0.8,

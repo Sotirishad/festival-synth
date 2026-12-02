@@ -56,7 +56,7 @@ export const makeRoute = (over: Partial<ModRoute> = {}): ModRoute => ({
   enabled: true,
   source: 'lows',
   target: 'shapeA.scale',
-  amount: 0.3,
+  amount: 0.5,
   threshold: 0,
   curve: 'linear',
   smoothing: 0,

@@ -73,6 +73,7 @@ Inputs: image files (Media A, Phase 3 · 1) · MP4 video (Media A, Phase 3 · 2)
 - **Auto-range** (on by default, Audio → Bands): each band (+ level) learns the music's recent quiet point and
   peak (adapt time 1–15 s, default 4 s) and swings 0–1 between them, so quiet and loud music both move things
   fully. Off = fixed −60…0 dB scale. **Sensitivity** (top of Audio, ×0.25–×4) boosts all bands at once.
+  **Punch** (0–1, default 0.5) sinks the quiet parts towards 0 while full hits stay at 1, so the picture pulses.
 - Each band (+ level) has gain, attack, release, so motion feels smooth, not jittery. Beat has a sensitivity control.
 - Live meters: mini spectrum with crossover lines + pitch marker, LOWS/MIDS/HIGHS/LEVEL bars, pitch, beat light, BPM.
 - Output: one shared `signals` object (lows, mids, highs, level, pitch, beat = 0–1), read by the mod matrix (Phase 2 · 2).

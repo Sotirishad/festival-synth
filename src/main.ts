@@ -64,12 +64,12 @@ function suggestRoutes(list: readonly (readonly [ModSource, string, number])[]) 
   panel?.rebuild();
 }
 const typoHooks = {
-  addRoutes: () => suggestRoutes([['lows', 'typography.scale', 0.15], ['beat', 'typography.bounce', 0.5], ['mids', 'typography.sway', 0.2], ['highs', 'typography.tracking', 0.15]]),
+  addRoutes: () => suggestRoutes([['lows', 'typography.scale', 0.3], ['beat', 'typography.bounce', 1], ['mids', 'typography.sway', 0.4], ['highs', 'typography.tracking', 0.3]]),
   addBreakRoutes: () => {
     if (!state.triggers.some((t) => t.target === 'typography.pattern')) {
       state.triggers.push(makeTrigger({ action: 'random', target: 'typography.pattern', when: 'beat' }));
     }
-    suggestRoutes([['level', 'typography.breakAmount', 0.6], ['highs', 'typography.scatter', 0.4], ['lows', 'typography.pieceSize', 0.3], ['mids', 'typography.rgbSplit', 0.3]]);
+    suggestRoutes([['level', 'typography.breakAmount', 1], ['highs', 'typography.scatter', 0.8], ['lows', 'typography.pieceSize', 0.6], ['mids', 'typography.rgbSplit', 0.6]]);
   },
   rebuild: () => panel?.rebuild(),
   tapReady: (id: TapId) => {
@@ -97,7 +97,7 @@ const chain = createChain(gl, [
   typography,
   createKeyer(gl),
   createSolarize(gl, {
-    addRoutes: () => suggestRoutes([['lows', 'solarize.amount', 0.35], ['highs', 'solarize.lineWidth', 0.25], ['mids', 'solarize.phase', 0.3]]),
+    addRoutes: () => suggestRoutes([['lows', 'solarize.amount', 0.7], ['highs', 'solarize.lineWidth', 0.5], ['mids', 'solarize.phase', 0.6]]),
   }),
   createEncoder(gl),
   createBreak(gl),

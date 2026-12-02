@@ -39,6 +39,7 @@ export function addAudioFolder(
     options: { off: 'off', microphone: 'mic', 'audio file': 'file', 'test signal': 'test', 'video sound (Media A)': 'video' },
   });
   addCurvedSlider(folder, s, 'sensitivity', { curve: 'log', min: 0.25, max: 4, label: 'sensitivity' });
+  folder.addBinding(s, 'punch', { min: 0, max: 1 });
   const loadBtn = folder.addButton({ title: 'load audio file…' });
   const playBtn = folder.addButton({ title: 'play / pause' });
   const volume = folder.addBinding(s, 'volume', { min: 0, max: 1 });

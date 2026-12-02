@@ -13,9 +13,9 @@ const titleOf = (r: ModRoute) => `${r.enabled ? '' : '(off) '}${sourceLabel(r.so
 
 /** Example routes so the system can be seen and heard straight away. */
 const STARTER: Partial<ModRoute>[] = [
-  { source: 'lows', target: 'shapeA.scale', amount: 0.1 }, // size moves on a ×10 curve, so small amounts go far
-  { source: 'highs', target: 'realMode.noise', amount: 0.5 },
-  { source: 'beat', target: 'colorMix.shift', amount: 0.25, smoothing: 120 },
+  { source: 'lows', target: 'shapeA.scale', amount: 0.2 }, // size moves on a ×10 curve, so small amounts go far
+  { source: 'highs', target: 'realMode.noise', amount: 1 },
+  { source: 'beat', target: 'colorMix.shift', amount: 0.5, smoothing: 120 },
 ];
 
 export function addModulationFolder(
