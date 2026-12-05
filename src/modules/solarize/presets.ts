@@ -25,6 +25,15 @@ export const SOLARIZE_PRESETS: Record<string, Partial<SolarizeParams>> = {
   'Negative Pulse': {
     threshold: 0.5, amount: 1, negative: true, colourMode: 'keep', drift: 0.25, contrast: 1.2,
   },
+  /** Hard poster bands in sunset colours, with dark contours. */
+  'Sunset Bands': {
+    threshold: 0.5, amount: 1, folds: 2, colourMode: 'gradient', bands: true, contrast: 1.1,
+    lines: 'black', lineWidth: 0.003, glow: 0, lineStrength: 1,
+  },
+  /** Rainbow tones over 3 folds; the folds drift, so the colours flow by themselves. */
+  'Spectrum Melt': {
+    threshold: 0.5, amount: 1, folds: 3, softness: 0.3, colourMode: 'spectrum', hueRange: 1.5, drift: 0.15,
+  },
   /** Four soft folds: liquid-metal bands. */
   'Chrome Fold': {
     threshold: 0.5, amount: 1, folds: 4, softness: 0.35, colourMode: 'mono', contrast: 1.4,

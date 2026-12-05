@@ -124,3 +124,9 @@
   - **Video quality setting** (`mp4Size.ts`): standard = the old preset, **high** = QP 16 (default), maximum = QP 10. Explicit fallback bitrates (40 / 80 Mbps at 4K 30 fps, scaled by pixels^0.95 and fps) apply where fixed quality isn't supported (Safari previously got ≈ 23 Mbps).
   - **What high buys.** It matters for noise / texture: Real mode at 4K went from 37.1 to 42.5 dB, with the file 1.9× bigger (38 → 72 MB per second).
   - **DPI.** It only sets the pixel count of print formats. A4 at 1200 dpi = 9921 × 14031 px, capped to 5792 × 8192 by the GPU, which H.264 can't encode (the export used to fail). The exporter now steps down 10 % at a time to the largest size the encoder accepts (A4 at 1200 dpi → 2490 × 3522) and says so in the status and in the new "video file" line.
+- 2026-12-05: **Solarize colour: multi-colour + spectrum.** Two more colour modes on the solarized brightness, so the folds become coloured rings and bands.
+  - **multi-colour**: 2–5 colour pickers (darkest tone first, default sunset purple → magenta → orange → yellow → white). Smooth blends, or **bands** = exactly N flat colours.
+  - **spectrum**: tone → hue, with hue shift (routable for colour cycling), hue range (log 0.1–8 turns) and saturation.
+  - Contrast / brightness / negative, Mackie lines and mix still apply on top.
+  - Presets Sunset Bands and Spectrum Melt added. Spectrum Melt flows through the existing fold drift; there's no separate hue clock.
+  - Verified: mono / keep / duotone / per-channel give identical fingerprints before and after. Bands with 5 / 3 colours give exactly those colours. Hue shift 0 → #ff0000, 0.5 → #00ffff, saturation 0 → white.

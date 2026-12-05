@@ -16,8 +16,11 @@ uniform float uThreshold, uAmount, uFolds, uPhase, uSoft, uPerChannel;
 uniform int uLineMode;       // 0 off, 1 white halo, 2 black line, 3 colour
 uniform vec3 uLineColour;
 uniform float uLineWidth, uGlow, uLineStrength;
-uniform int uColourMode;     // 0 mono, 1 keep, 2 duotone
+uniform int uColourMode;     // 0 mono, 1 keep, 2 duotone, 3 gradient, 4 spectrum
 uniform vec3 uShadow, uHighlight;
+uniform vec3 uColours[5];    // gradient: darkest tone first
+uniform float uColourCount, uBands;
+uniform float uHueShift, uHueRange, uSat;
 uniform float uContrast, uBrightness, uNegative;
 uniform int uMixMode;
 uniform float uMixAmount;
@@ -39,6 +42,23 @@ float foldCurve(float x) {
   return mix(x, c, uAmount);
 }
 
+// Multi-colour gradient: tone 0 → colour 1 … tone 1 → last colour; bands = flat steps, one per colour.
+vec3 gradient(float t) {
+  float n = clamp(floor(uColourCount + 0.5), 2.0, 5.0);
+  t = clamp(t, 0.0, 1.0);
+  if (uBands > 0.5) return uColours[int(min(floor(t * n), n - 1.0))];
+  float x = t * (n - 1.0);
+  int i = int(min(floor(x), n - 2.0));
+  return mix(uColours[i], uColours[i + 1], x - float(i));
+}
+
+// Spectrum: tone → hue on the colour wheel (shifted, spread over hueRange turns), at full brightness.
+vec3 spectrum(float t) {
+  float h = fract(uHueShift + clamp(t, 0.0, 1.0) * uHueRange);
+  vec3 rgb = clamp(abs(fract(h + vec3(0.0, 2.0, 1.0) / 3.0) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+  return mix(vec3(1.0), rgb, uSat);
+}
+
 void main() {
   vec3 inCol = texture(uIn, vUv).rgb;
   float L = dot(inCol, LUMA);
@@ -55,6 +75,8 @@ void main() {
     o = uColourMode == 1 ? inCol + (c - L) : vec3(c); // keep: same colours, new brightness
   }
   if (uColourMode == 2) o = mix(uShadow, uHighlight, clamp(dot(o, LUMA), 0.0, 1.0));
+  else if (uColourMode == 3) o = gradient(dot(o, LUMA));
+  else if (uColourMode == 4) o = spectrum(dot(o, LUMA));
   o = (o - 0.5) * uContrast + 0.5 + uBrightness;
   o = mix(o, 1.0 - o, uNegative);
   o = clamp(o, 0.0, 1.0);
