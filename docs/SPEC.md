@@ -122,7 +122,13 @@ text over (or mixed with) everything above it, tappable by the Keyer / Encoder, 
 - Seamless loop option
 
 ## 6. Presets & collaboration
-- Save / load presets as JSON files and as shareable links
+- **Projects** (Project folder, top of the panel): **Save (⌘S) / Save as… / Open project… (⌘O)**, or drop a
+  `.fsynth` file on the window. A project = a zip with `project.json` (the whole state: every module, patch, routes,
+  LFOs, triggers, scenes, format, export, audio settings) + optionally the media (Media A / B sets, uploaded fonts,
+  the audio file) so it opens complete anywhere; without media it's a few KB and opening lists the files to load again.
+  Chrome / Edge: real Save-as window, Save writes over the same file. Safari / Firefox: Save downloads a fresh copy.
+  "● unsaved changes" status + a warning when closing the tab. Older files open with defaults for anything missing.
+- Shareable links (later)
 - Hosted online so a colleague opens the same URL
 - Phase 2 (optional): live shared session
 

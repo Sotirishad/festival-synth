@@ -21,6 +21,8 @@ export interface MediaSource {
   readonly count: number;
   /** File names, in order. */
   readonly names: string[];
+  /** The loaded files, in order (for saving a project). */
+  readonly files: File[];
   /** Load files: replace the set, or add to its end. Returns a message for the user. */
   load(files: File[], add: boolean): Promise<string>;
   /** Remove the item on show. */
@@ -93,6 +95,9 @@ export function createMediaSource(
     },
     get names() {
       return items.map((it) => it.file.name);
+    },
+    get files() {
+      return items.map((it) => it.file);
     },
 
     async load(files, add) {

@@ -20,6 +20,8 @@ import type { TriggerEngine } from '../mod/triggers';
 import { addScenesFolder } from '../scenes/scenesPanel';
 import type { SceneEngine } from '../scenes/engine';
 import { beginModule, endModule, trackFolder } from '../mod/targets';
+import { addProjectFolder } from '../project/projectPanel';
+import type { Project } from '../project/project';
 
 type Container = { children: unknown[] };
 type FolderLike = { title?: string; expanded?: boolean; children?: unknown[] };
@@ -63,6 +65,7 @@ export function createPanel(
   lfoValues: number[],
   triggerEngine: TriggerEngine,
   sceneEngine: () => SceneEngine,
+  project: () => Project,
 ): { refresh(): void; rebuild(): void } {
   let pane: Pane;
   let diagram: { draw(): void; dispose(): void } | undefined;
@@ -70,6 +73,7 @@ export function createPanel(
 
   function build() {
     pane = new Pane({ title: 'Visual Synth' });
+    addProjectFolder(pane, project());
 
     // Artwork size first: it decides the shape of everything below.
     addFormatFolder(pane, state.format, gpuMax);

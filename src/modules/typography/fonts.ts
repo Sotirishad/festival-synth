@@ -39,6 +39,9 @@ const extra: FontEntry[] = [];
 let version = 0; // goes up whenever a font finishes loading → the text is redrawn
 document.fonts.addEventListener('loadingdone', () => version++);
 
+/** Uploaded font files by family (kept so a project can save them). */
+const uploadedFiles = new Map<string, File>();
+
 export const fonts = {
   get version() {
     return version;
@@ -79,6 +82,11 @@ export const fonts = {
     return Promise.all(jobs).then(() => undefined);
   },
 
+  /** Uploaded font files (for saving a project), one per family. */
+  uploadedFiles(): File[] {
+    return [...uploadedFiles.values()];
+  },
+
   /** Add font files. Returns the new family names (and messages for files that failed). */
   async upload(files: File[]): Promise<{ families: string[]; problems: string[] }> {
     const families: string[] = [];
@@ -94,6 +102,7 @@ export const fonts = {
         await face.load();
         document.fonts.add(face);
         if (!this.find(family)) extra.push({ label: family, family, kind: 'uploaded' });
+        uploadedFiles.set(family, f);
         families.push(family);
         version++;
       } catch {
@@ -126,7 +135,7 @@ export const fonts = {
   describe(family: string): string {
     const f = this.find(family);
     if (!f) return `“${family}” isn't loaded on this computer — a fallback font is shown. Upload it again or pick another.`;
-    if (f.kind === 'uploaded') return `${f.label} · uploaded (stays on this computer, not saved in the look)`;
+    if (f.kind === 'uploaded') return `${f.label} · uploaded (stays on this computer; packed into project files with "include media files")`;
     if (f.kind === 'system') return `${f.label} · system font (only works where it's installed)`;
     return `${f.label} · built-in`;
   },

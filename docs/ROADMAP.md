@@ -78,7 +78,7 @@ in a Clean Motion mode and a Break mode where sound and video tear the text apar
 - [ ] Tiled export for A1/A0 at 300 dpi (now capped at 8192 px ≈ 175 dpi for A0)
 
 ## Phase 6 — Presets, sharing, deploy
-- [ ] Save/load preset JSON
+- [x] Save/load projects (.fsynth: settings JSON + optional media, Project folder, ⌘S)
 - [ ] Share via link
 - [ ] Deploy to Vercel/Netlify, test with colleague
 - [ ] MIDI controller mapping (optional)

@@ -19,6 +19,8 @@ export interface AudioEngine {
   apply(): void;
   /** The file to follow in audio-synced video export (audio file, or Media A's clip for video sound), or null. */
   readonly file: File | null;
+  /** The audio file loaded with "load audio file…" (whatever the source), or null. For saving a project. */
+  readonly loaded: File | null;
   /** Media A's clip changed (null = none). Its sound is used when the source is 'video'. */
   setVideo(el: HTMLVideoElement | null, file: File | null, hasAudio: boolean): void;
   /** The loaded audio file's playhead and length in seconds (NaN length = nothing loaded yet). */
@@ -150,6 +152,9 @@ export function createAudioEngine(settings: () => AudioSettings): AudioEngine {
     get playing() {
       if (current === 'video') return !!video && !video.el.paused;
       return current === 'mic' ? !!mic : current === 'test' ? !!test : current === 'file' ? !audioEl.paused : false;
+    },
+    get loaded() {
+      return loadedFile;
     },
     get file() {
       if (current === 'video') return video?.hasAudio ? video.file : null;

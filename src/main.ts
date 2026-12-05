@@ -17,6 +17,7 @@ import { createTypography } from './modules/typography/module';
 import { useFontFiles } from './modules/typography/controls';
 import { isFontFile } from './modules/typography/fonts';
 import { registerDrop, toast } from './ui/dropFiles';
+import { createAppProject } from './project/appProject';
 import type { TapId } from './modules/common/taps';
 import { createRealMode } from './modules/realMode/module';
 import { createMediaSlots } from './modules/media/slots';
@@ -180,7 +181,14 @@ const sceneEngine: SceneEngine = createSceneEngine(state, {
   bpm: () => (signals.bpm > 0 ? signals.bpm : state.audio.bpm),
   now: clockNow,
 });
-panel = createPanel(state, chain, gpuMax, exporter, audio, modulator, lfoEngine.values, triggerEngine, () => sceneEngine);
+// Projects: save / open everything as one .fsynth file (settings + media).
+const project = createAppProject(state, {
+  slots: { mediaA: { source: media.sourceA, module: media.modules[0] }, mediaB: { source: media.sourceB, module: media.modules[1] } },
+  audio,
+  rebuild: () => panel?.rebuild(),
+  resetClocks: () => oscPair.reset(),
+});
+panel = createPanel(state, chain, gpuMax, exporter, audio, modulator, lfoEngine.values, triggerEngine, () => sceneEngine, () => project);
 const layout = createLayout(canvas, document.getElementById('trim')!);
 const fps = createFpsCounter(document.getElementById('fps')!);
 
@@ -236,4 +244,4 @@ requestAnimationFrame(frame);
 
 // Dev only: lets us inspect/tweak the state from the browser console (window.synth.state),
 // and reset the oscillator drift for repeatable test pictures.
-if (import.meta.env.DEV) (window as unknown as { synth: unknown }).synth = { state, resetClocks: () => oscPair.reset(), audio: { engine: audio, signals }, modulator, renderState, lfos: lfoEngine, triggers: triggerEngine, targets: modTargets, makeTrigger, makeRoute, scenes: () => sceneEngine, media: { a: media.modules[0], b: media.modules[1], sourceA: media.sourceA, sourceB: media.sourceB } };
+if (import.meta.env.DEV) (window as unknown as { synth: unknown }).synth = { state, resetClocks: () => oscPair.reset(), audio: { engine: audio, signals }, modulator, renderState, lfos: lfoEngine, triggers: triggerEngine, targets: modTargets, makeTrigger, makeRoute, scenes: () => sceneEngine, project, media: { a: media.modules[0], b: media.modules[1], sourceA: media.sourceA, sourceB: media.sourceB } };

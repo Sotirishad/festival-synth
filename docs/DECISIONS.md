@@ -130,3 +130,12 @@
   - Contrast / brightness / negative, Mackie lines and mix still apply on top.
   - Presets Sunset Bands and Spectrum Melt added. Spectrum Melt flows through the existing fold drift; there's no separate hue clock.
   - Verified: mono / keep / duotone / per-channel give identical fingerprints before and after. Bands with 5 / 3 colours give exactly those colours. Hue shift 0 → #ff0000, 0.5 → #00ffff, saturation 0 → white.
+- 2026-12-05: **Project files (.fsynth)** (`src/project/`). A zip (fflate) holding `project.json` (app, version 1, the whole AppState, media names) plus, optionally, the media files, stored uncompressed (they're compressed already).
+  - **Opening.** The saved state is laid over `defaultState()`: only keys the app knows and values of the right type, so older or damaged files open. Lists get per-item defaults (routes → `makeRoute`, triggers → `makeTrigger`, scenes → default modules / patch), and patch orders keep every module exactly once (new ones appended, unknown ones dropped). The result is copied *into* the live state object in place, because the whole app holds references to it. Then media / fonts / audio are reloaded, the saved settings are put back over anything the loaders changed (item on show, enabled), and the panel is rebuilt.
+  - **Microphone.** It isn't restarted on open, because it needs permission each time.
+  - **Unsaved changes.** Compared against the state at the last save / open, excluding Output view settings, plus the media file names.
+  - **Saving.** Chrome / Edge use File System Access (Save writes over the same file). Safari / Firefox download a copy, and the first Save asks for a name.
+  - **Verified.**
+    - Save → reload → open gives an identical state and fingerprint, with the media set, item, font, audio and scenes back.
+    - Settings-only is 4 KB vs 64 KB and lists the files to load again.
+    - An old / partial file opens without errors.
