@@ -108,7 +108,10 @@ text over (or mixed with) everything above it, tappable by the Keyer / Encoder, 
 - Stills: PNG at the Format size (DPI saved in the file); formats over 8192 px per side render in tiles
 - **Export** (panel section under Format): PNG (lossless, DPI in file) · JPEG (quality, DPI in file) · PDF (exact
   page size incl. bleed, TrimBox) · MP4 (H.264 via WebCodecs + mediabunny, frame-exact) · GIF (gifenc, 2–256 colours)
-  — video settings: duration, fps, size 100/50/25 %; progress + cancel
+  — video settings: duration, fps, size 100/50/25 %, **MP4 video quality** (standard QP 22 / high QP 16 /
+  maximum QP 10; fallback bitrate where fixed quality isn't available, e.g. Safari: 40 / 80 Mbps at 4K 30 fps);
+  a **video file** line shows the real size before exporting (too big for H.264, e.g. A4 at 1200 dpi → the
+  largest size that works, with a note; dpi doesn't change the video size of screen formats); progress + cancel
 - MP4 clips in Media A export frame-exact: the clip starts at its *start* point on frame 1 and every exported frame
   shows the clip frame for its exact moment (speed incl. modulation, loop / hold). Stills use the frame on screen.
 - **Audio-synced video** (MP4 / GIF): "sync to audio" follows the audio file — or, with source *video sound*, the MP4 clip

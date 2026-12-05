@@ -16,11 +16,16 @@ export function addExportFolder(pane: Pane, s: ExportSettings, exporter: Exporte
   const duration = folder.addBinding(s, 'duration', { label: 'duration (s)', min: 1, max: 120, step: 0.5 });
   const fpsOptions = { '12': 12, '15': 15, '24': 24, '25': 25, '30': 30, '50': 50, '60': 60 };
   const mp4Fps = folder.addBinding(s, 'mp4Fps', { label: 'fps', options: fpsOptions });
+  const mp4Quality = folder.addBinding(s, 'mp4Quality', {
+    label: 'video quality',
+    options: { 'standard (smaller file)': 'standard', 'high': 'high', 'maximum (big file)': 'max' },
+  });
   const gifFps = folder.addBinding(s, 'gifFps', { label: 'fps', options: fpsOptions });
   const sizeOptions = { '100 %': 1, '50 %': 0.5, '25 %': 0.25 };
   const mp4Scale = folder.addBinding(s, 'mp4Scale', { label: 'video size', options: sizeOptions });
   const gifScale = folder.addBinding(s, 'gifScale', { label: 'video size', options: sizeOptions });
   const colours = folder.addBinding(s, 'gifColours', { label: 'colours', min: 2, max: 256, step: 1 });
+  const sizeLine = folder.addBinding(exporter, 'videoSize', { label: 'video file', readonly: true, multiline: true, rows: 2, interval: 500 });
 
   // Audio-synced video: follow the audio file, or the clip's own sound (Audio → source: video sound).
   const sync = folder.addBinding(s, 'audioSync', { label: 'sync to audio' });
@@ -48,7 +53,8 @@ export function addExportFolder(pane: Pane, s: ExportSettings, exporter: Exporte
     sync.hidden = !video;
     fileLine.hidden = from.hidden = to.hidden = !synced;
     sound.hidden = !synced || s.type !== 'mp4';
-    mp4Fps.hidden = mp4Scale.hidden = s.type !== 'mp4';
+    mp4Fps.hidden = mp4Scale.hidden = mp4Quality.hidden = s.type !== 'mp4';
+    sizeLine.hidden = !video;
     gifFps.hidden = gifScale.hidden = colours.hidden = s.type !== 'gif';
     exportBtn.disabled = exporter.busy;
     cancelBtn.hidden = !exporter.busy;

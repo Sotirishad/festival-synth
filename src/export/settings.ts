@@ -1,6 +1,8 @@
 // Export settings (live in state.export, plain JSON).
 
 export type ExportType = 'png' | 'jpeg' | 'pdf' | 'mp4' | 'gif';
+/** MP4 compression: standard = the library preset (QP 22), high = QP 16, max = QP 10 (see mp4Size.ts). */
+export type Mp4Quality = 'standard' | 'high' | 'max';
 
 export interface ExportSettings {
   type: ExportType;
@@ -9,6 +11,7 @@ export interface ExportSettings {
   /** MP4 / GIF length in seconds. */
   duration: number;
   mp4Fps: number;
+  mp4Quality: Mp4Quality;
   gifFps: number;
   /** Fraction of the Format size used for video (1, 0.5, 0.25). */
   mp4Scale: number;
@@ -29,6 +32,7 @@ export const exportDefaults = (): ExportSettings => ({
   quality: 0.95,
   duration: 5,
   mp4Fps: 30,
+  mp4Quality: 'high',
   gifFps: 15,
   mp4Scale: 1,
   gifScale: 0.5,

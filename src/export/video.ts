@@ -3,6 +3,7 @@
 
 import {
   AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, canEncodeAudio, canEncodeVideo,
+  type Quality,
 } from 'mediabunny';
 import { GIFEncoder, applyPalette, quantize } from 'gifenc';
 import type { FrameRenderer } from './renderFrame';
@@ -21,6 +22,8 @@ export interface VideoJob {
   onFrame?(i: number, t: number): void;
   /** After modulation is stepped, before drawing: async work for this frame (e.g. decode a video clip frame). */
   beforeDraw?(dt: number): Promise<void>;
+  /** MP4 only: how hard H.264 may compress (default: the library's "high" preset). */
+  quality?: Quality;
   /** MP4 only: audio to put in the file, starting with frame 1. */
   soundtrack?: AudioBuffer;
 }
@@ -46,7 +49,8 @@ export async function encodeMp4(job: VideoJob): Promise<Uint8Array> {
   // H.264 needs even dimensions.
   job.width -= job.width % 2;
   job.height -= job.height % 2;
-  const ok = await canEncodeVideo('avc', { width: job.width, height: job.height, quality: QUALITY_HIGH });
+  const quality = job.quality ?? QUALITY_HIGH;
+  const ok = await canEncodeVideo('avc', { width: job.width, height: job.height, quality });
   if (!ok) {
     throw new Error(`This browser can't encode H.264 at ${job.width} × ${job.height}. Try video size 50 %.`);
   }
@@ -54,7 +58,7 @@ export async function encodeMp4(job: VideoJob): Promise<Uint8Array> {
   const canvas = new OffscreenCanvas(job.width, job.height);
   const c2d = canvas.getContext('2d')!;
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
-  const source = new CanvasSource(canvas, { codec: 'avc', quality: QUALITY_HIGH });
+  const source = new CanvasSource(canvas, { codec: 'avc', quality });
   output.addVideoTrack(source, { frameRate: job.fps });
 
   // Soundtrack (AAC), lined up with frame 1.

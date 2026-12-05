@@ -8,6 +8,7 @@ import { buildPdf } from './pdf';
 import { createFrameRenderer } from './renderFrame';
 import { encodeImage, jpegWithDpi, pngWithDpi } from './still';
 import { ExportCancelled, encodeGif, encodeMp4, type VideoJob } from './video';
+import { fitMp4, fitMp4Cached, mp4Quality } from './mp4Size';
 import { AnalysisCancelled, analyseFile, type SignalSnapshot } from '../audio/offline';
 import type { AudioSettings } from '../audio/settings';
 
@@ -44,6 +45,8 @@ export interface Exporter {
   /** Name of the audio file loaded in the Audio menu (for synced video), or null. */
   readonly audioFileName: string | null;
   status: string;
+  /** MP4 / GIF: the size the video will have, for the panel (MP4: as the encoder accepts it). */
+  readonly videoSize: string;
   run(): Promise<void>;
   cancel(): void;
 }
@@ -95,6 +98,21 @@ export function createExporter(
       return sync?.audioFile()?.name ?? null;
     },
     status: 'Ready',
+    get videoSize() {
+      const s = state.export;
+      const f = resolveFormat(state.format, Infinity);
+      const fit = Math.min(1, gpuMax / Math.max(f.widthPx, f.heightPx));
+      const scale = fit * (s.type === 'mp4' ? s.mp4Scale : s.gifScale);
+      const w = Math.max(2, Math.round(f.widthPx * scale));
+      const h = Math.max(2, Math.round(f.heightPx * scale));
+      const dpiNote = f.isPrint ? ` (${f.label} at ${state.format.dpi} dpi)` : ' (dpi doesn’t change video size)';
+      if (s.type !== 'mp4') return `${w} × ${h} px${dpiNote}`;
+      const r = fitMp4Cached(w, h, s.mp4Fps, s.mp4Quality);
+      if (!r) return `${w} × ${h} px — checking…`;
+      if (!r.ok) return `${w} × ${h} px — this browser can’t encode H.264 video`;
+      const size = `${r.width} × ${r.height} px · ${s.mp4Fps} fps · ${s.mp4Quality} quality`;
+      return r.shrunk ? `${size}\n(${w} × ${h} is too big for H.264 — made smaller)` : `${size}${dpiNote}`;
+    },
     cancel() {
       cancelled = true;
     },
@@ -126,6 +144,14 @@ export function createExporter(
             onFrame: (_i, t) => sync?.setClock(t * 1000),
           };
 
+          if (s.type === 'mp4') {
+            // The largest size H.264 accepts (e.g. A4 at 1200 dpi is far too big), at the chosen quality.
+            const fitted = await fitMp4(job.width, job.height, fps, s.mp4Quality);
+            if (fitted.shrunk) note = ` · made smaller: ${job.width} × ${job.height} is too big for H.264`;
+            job.width = fitted.width;
+            job.height = fitted.height;
+            job.quality = mp4Quality(s.mp4Quality, job.width, job.height, fps);
+          }
           await sync?.beforeRender?.(job.width, job.height);
           sync?.beginVideo?.();
           let syncFrom: number | null = null; // set below for audio-synced exports
@@ -161,7 +187,7 @@ export function createExporter(
           const bytes = s.type === 'mp4' ? await encodeMp4(job) : await encodeGif(job, s.gifColours);
           const name = fileName(state, f.label, job.width, job.height, s.type);
           download(bytes, name, MIME[s.type]);
-          exporter.status = `Saved ${name} (${mb(bytes.length)})${withSound ? ' with soundtrack' : ''}`;
+          exporter.status = `Saved ${name} (${mb(bytes.length)})${withSound ? ' with soundtrack' : ''}${note}`;
         } else {
           const width = Math.round(f.widthPx * fit);
           const height = Math.round(f.heightPx * fit);
